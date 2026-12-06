@@ -1,6 +1,6 @@
 """Copia de fotos organizadas a carpetas de salida y verificación de totales."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import json
 from pathlib import Path
 import shutil
@@ -111,8 +111,10 @@ def organizar_salida(instancia: Instancia, resultado: ResultadoComparacion) -> I
         )
 
     instancia.establecer_estado("organizada")
-    return Informe(
+    informe = Informe(
         total_entrada=total_entrada,
         total_salida=total_salida,
         por_carpeta=por_carpeta,
     )
+    instancia.guardar_informe(asdict(informe))
+    return informe

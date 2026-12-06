@@ -106,14 +106,34 @@ class Instancia:
         return json.loads(self._meta_path.read_text(encoding="utf-8"))
 
     def _escribir_meta(self, estado: EstadoInstancia) -> None:
-        datos = {
-            "originales": str(self.originales),
-            "estado": estado,
-        }
+        datos: dict = {}
+        if self._meta_path.exists():
+            try:
+                datos = json.loads(self._meta_path.read_text(encoding="utf-8"))
+            except Exception:
+                datos = {}
+        datos["originales"] = str(self.originales)
+        datos["estado"] = estado
         self._meta_path.write_text(
             json.dumps(datos, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
+
+    def guardar_informe(self, informe: dict) -> None:
+        datos = self._leer_meta() if self._meta_path.exists() else {
+            "originales": str(self.originales),
+            "estado": "creada",
+        }
+        datos["informe"] = informe
+        self._meta_path.write_text(
+            json.dumps(datos, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+    def leer_informe(self) -> dict | None:
+        if not self._meta_path.exists():
+            return None
+        return self._leer_meta().get("informe")
 
     def estado(self) -> EstadoInstancia:
         return self._leer_meta()["estado"]

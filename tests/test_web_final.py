@@ -96,3 +96,170 @@ def test_api_salida_dos_veces_devuelve_409(tmp_path):
 
     resp2 = cliente.post("/api/salida")
     assert resp2.status_code == 409
+
+
+def test_segunda_instancia_no_hereda_resultado_ni_informe(tmp_path):
+    orig_a = tmp_path / "orig_a"
+    orig_a.mkdir()
+    for i in range(2):
+        (orig_a / f"a{i}.jpg").write_bytes(b"img")
+
+    orig_b = tmp_path / "orig_b"
+    orig_b.mkdir()
+    for i in range(5):
+        (orig_b / f"b{i}.jpg").write_bytes(b"img")
+
+    app = crear_app()
+    cliente = app.test_client()
+
+    # Instancia A completa y terminada
+    inst_a_dir = tmp_path / "inst_a"
+    assert cliente.post(
+        "/api/instancia",
+        json={"originales": str(orig_a), "ruta": str(inst_a_dir), "continuar": False},
+    ).status_code == 200
+    inst_a = app.config["ESTADO_APP"]["instancia"]
+    fids_a = []
+    for i in range(2):
+        fid = crear_foto_id(f"a{i}.jpg")
+        inst_a.almacen.guardar_foto(FotoRegistro(fid, f"a{i}.jpg", "sin_rostro", None, []))
+        fids_a.append(fid)
+    inst_a.establecer_estado("comparada")
+    app.config["ESTADO_APP"]["resultado"] = ResultadoComparacion({}, [], fids_a, [], [])
+    assert cliente.post("/api/salida").status_code == 200
+    assert cliente.post("/api/terminar", json={"confirmado": True}).status_code == 200
+
+    # Instancia B hasta comparada
+    inst_b_dir = tmp_path / "inst_b"
+    assert cliente.post(
+        "/api/instancia",
+        json={"originales": str(orig_b), "ruta": str(inst_b_dir), "continuar": False},
+    ).status_code == 200
+    inst_b = app.config["ESTADO_APP"]["instancia"]
+    fids_b = []
+    for i in range(5):
+        fid = crear_foto_id(f"b{i}.jpg")
+        inst_b.almacen.guardar_foto(FotoRegistro(fid, f"b{i}.jpg", "sin_rostro", None, []))
+        fids_b.append(fid)
+    inst_b.establecer_estado("comparada")
+    app.config["ESTADO_APP"]["resultado"] = ResultadoComparacion({}, [], fids_b, [], [])
+
+    final_b = cliente.get("/api/final").get_json()
+    assert final_b["informe"] is None
+    assert cliente.post("/api/salida").status_code == 200
+    assert len(list((inst_b.fotos_dir / "sin_rostro").iterdir())) == 5
+
+
+def test_abrir_instancia_reinicia_estado(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst_dir = tmp_path / "inst"
+    Instancia.crear(orig, inst_dir)
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["resultado"] = ResultadoComparacion({}, [], ["viejo"], [], [])
+    app.config["ESTADO_APP"]["informe"] = {"total_entrada": 1}
+    cliente = app.test_client()
+
+    resp = cliente.post("/api/instancia/abrir", json={"ruta": str(inst_dir)})
+    assert resp.status_code == 200
+    assert app.config["ESTADO_APP"]["resultado"] is None
+    assert app.config["ESTADO_APP"]["informe"] is None
+
+
+def test_crear_con_mapeo_en_curso_devuelve_409(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst_dir = tmp_path / "inst"
+    Instancia.crear(orig, inst_dir)
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["mapeo"]["en_curso"] = True
+    cliente = app.test_client()
+
+    assert cliente.post(
+        "/api/instancia",
+        json={"originales": str(orig), "ruta": str(tmp_path / "otra"), "continuar": False},
+    ).status_code == 409
+    assert cliente.post("/api/instancia/abrir", json={"ruta": str(inst_dir)}).status_code == 409
+
+
+def test_informe_sobrevive_a_reabrir_instancia_organizada(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    (orig / "a.jpg").write_bytes(b"img")
+    inst_dir = tmp_path / "inst"
+    inst = Instancia.crear(orig, inst_dir)
+    fid = crear_foto_id("a.jpg")
+    inst.almacen.guardar_foto(FotoRegistro(fid, "a.jpg", "sin_rostro", None, []))
+    inst.establecer_estado("comparada")
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    app.config["ESTADO_APP"]["resultado"] = ResultadoComparacion({}, [], [fid], [], [])
+    cliente = app.test_client()
+    assert cliente.post("/api/salida").status_code == 200
+
+    # Simular reinicio abriendo en una app nueva
+    app2 = crear_app()
+    cliente2 = app2.test_client()
+    assert cliente2.post("/api/instancia/abrir", json={"ruta": str(inst_dir)}).status_code == 200
+    datos = cliente2.get("/api/final").get_json()
+    assert datos["informe"]["total_salida"] == 1
+
+
+def test_informe_sobrevive_a_terminar(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    (orig / "a.jpg").write_bytes(b"img")
+    inst_dir = tmp_path / "inst"
+    inst = Instancia.crear(orig, inst_dir)
+    fid = crear_foto_id("a.jpg")
+    inst.almacen.guardar_foto(FotoRegistro(fid, "a.jpg", "sin_rostro", None, []))
+    inst.establecer_estado("comparada")
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    app.config["ESTADO_APP"]["resultado"] = ResultadoComparacion({}, [], [fid], [], [])
+    cliente = app.test_client()
+    assert cliente.post("/api/salida").status_code == 200
+    assert cliente.post("/api/terminar", json={"confirmado": True}).status_code == 200
+
+    datos = cliente.get("/api/final").get_json()
+    assert datos["estado"] == "terminada"
+    assert datos["informe"]["total_salida"] == 1
+
+
+def test_final_html_tiene_boton_nueva_instancia():
+    app = crear_app()
+    cliente = app.test_client()
+    html = cliente.get("/final").get_data(as_text=True)
+    assert 'id="btn-nueva-instancia"' in html
+    assert 'href="/"' in html
+    assert "oculto" in html
+
+
+def test_informe_en_orden_natural(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    fids = []
+    por_persona = {}
+    for i in range(1, 11):
+        nombre = f"f{i}.jpg"
+        (orig / nombre).write_bytes(b"img")
+        fid = crear_foto_id(nombre)
+        inst.almacen.guardar_foto(FotoRegistro(fid, nombre, "sin_rostro", None, []))
+        fids.append(fid)
+        por_persona[i] = [fid]
+    inst.establecer_estado("comparada")
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    app.config["ESTADO_APP"]["resultado"] = ResultadoComparacion(por_persona, [], [], [], [])
+    cliente = app.test_client()
+
+    resp = cliente.post("/api/salida")
+    assert resp.status_code == 200
+    texto = resp.get_data(as_text=True)
+    assert texto.index('"persona_2"') < texto.index('"persona_10"')

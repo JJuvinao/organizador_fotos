@@ -29,6 +29,7 @@ _FOTO_ID_RE = re.compile(r"^[0-9a-f]{40}$")
 def crear_app() -> Flask:
     """Crea y configura la aplicación Flask."""
     app = Flask(__name__, template_folder="templates", static_folder="static")
+    app.json.sort_keys = False
 
     estado_app = {
         "instancia": None,
@@ -44,6 +45,18 @@ def crear_app() -> Flask:
         "lock": threading.Lock(),
     }
     app.config["ESTADO_APP"] = estado_app
+
+    def _reiniciar_estado_instancia(inst: Instancia, mapeo_terminado: bool = False) -> None:
+        estado_app["instancia"] = inst
+        estado_app["resultado"] = None
+        estado_app["informe"] = inst.leer_informe()
+        estado_app["mapeo"] = {
+            "hechas": 0,
+            "total": 0,
+            "terminado": mapeo_terminado,
+            "error": None,
+            "en_curso": False,
+        }
 
     @app.before_request
     def _verificar_host_local():
@@ -109,6 +122,10 @@ def crear_app() -> Flask:
         if not originales.is_dir():
             return jsonify({"error": "La carpeta de fotos originales no existe."}), 400
 
+        with estado_app["lock"]:
+            if estado_app["mapeo"]["en_curso"]:
+                return jsonify({"error": "Hay un mapeo en curso; espera a que termine antes de cambiar de instancia."}), 409
+
         ruta = Path(ruta_str.strip())
         try:
             inst = Instancia.crear(originales, ruta, continuar_con_contenido=continuar)
@@ -121,14 +138,7 @@ def crear_app() -> Flask:
             return jsonify({"estado": estado_ruta, "error": str(exc)}), 400
 
         with estado_app["lock"]:
-            estado_app["instancia"] = inst
-            estado_app["mapeo"] = {
-                "hechas": 0,
-                "total": 0,
-                "terminado": False,
-                "error": None,
-                "en_curso": False,
-            }
+            _reiniciar_estado_instancia(inst, mapeo_terminado=False)
 
         return jsonify({"estado": inst.estado(), "ruta": str(inst.ruta)}), 200
 
@@ -142,20 +152,20 @@ def crear_app() -> Flask:
         if not isinstance(ruta_str, str) or not ruta_str.strip():
             return jsonify({"error": "Falta la ruta de la instancia."}), 400
 
+        with estado_app["lock"]:
+            if estado_app["mapeo"]["en_curso"]:
+                return jsonify({"error": "Hay un mapeo en curso; espera a que termine antes de cambiar de instancia."}), 409
+
         try:
             inst = Instancia.abrir(Path(ruta_str.strip()))
         except (RutaInvalida, OSError) as exc:
             return jsonify({"error": str(exc)}), 400
 
         with estado_app["lock"]:
-            estado_app["instancia"] = inst
-            estado_app["mapeo"] = {
-                "hechas": 0,
-                "total": 0,
-                "terminado": inst.estado() in ("mapeada", "comparada", "organizada", "terminada"),
-                "error": None,
-                "en_curso": False,
-            }
+            _reiniciar_estado_instancia(
+                inst,
+                mapeo_terminado=inst.estado() in ("mapeada", "comparada", "organizada", "terminada"),
+            )
 
         return jsonify({"estado": inst.estado(), "ruta": str(inst.ruta)}), 200
 
@@ -372,7 +382,6 @@ def crear_app() -> Flask:
     def api_estado_final():
         with estado_app["lock"]:
             inst: Instancia | None = estado_app["instancia"]
-            informe = estado_app["informe"]
         if inst is None:
             return jsonify({"error": "No hay ninguna instancia abierta."}), 400
         bytes_datos = 0
@@ -382,8 +391,9 @@ def crear_app() -> Flask:
             )
         return jsonify({
             "estado": inst.estado(),
-            "informe": asdict(informe) if informe is not None else None,
+            "informe": inst.leer_informe(),
             "espacio_datos_bytes": bytes_datos,
+            "ruta_fotos": str(inst.fotos_dir),
         }), 200
 
     @app.post("/api/terminar")

@@ -8,9 +8,11 @@
     const btnCancelar = document.getElementById("btn-cancelar-terminar");
     const btnConfirmar = document.getElementById("btn-confirmar-terminar");
     const mensajeFinal = document.getElementById("mensaje-final");
+    const btnNuevaInstancia = document.getElementById("btn-nueva-instancia");
     const mensajeError = document.getElementById("mensaje-error");
 
     let bytesALiberar = 0;
+    let rutaFotos = "";
 
     function formatearTamano(bytes) {
         if (bytes < 1024) {
@@ -59,7 +61,15 @@
         }
 
         bytesALiberar = datos.espacio_datos_bytes || 0;
+        rutaFotos = datos.ruta_fotos || "";
         espacioDatos.textContent = `Archivos temporales en _datos/: ${formatearTamano(bytesALiberar)}`;
+
+        if (datos.estado === "terminada") {
+            btnPedirTerminar.disabled = true;
+            mensajeFinal.textContent = `Instancia terminada. Los archivos temporales fueron eliminados. Tus fotos organizadas están en ${rutaFotos}.`;
+            mensajeFinal.classList.remove("oculto");
+            btnNuevaInstancia.classList.remove("oculto");
+        }
     }
 
     btnPedirTerminar.addEventListener("click", () => {
@@ -86,8 +96,9 @@
         }
         confirmacion.classList.add("oculto");
         btnPedirTerminar.disabled = true;
-        mensajeFinal.textContent = "Instancia terminada. Los archivos temporales fueron eliminados.";
+        mensajeFinal.textContent = `Instancia terminada. Los archivos temporales fueron eliminados. Tus fotos organizadas están en ${rutaFotos}.`;
         mensajeFinal.classList.remove("oculto");
+        btnNuevaInstancia.classList.remove("oculto");
     });
 
     cargarFinal();

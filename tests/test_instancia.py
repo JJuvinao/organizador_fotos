@@ -116,3 +116,20 @@ def test_abrir_recupera_estado(tmp_path):
     assert reabierta.originales == orig.resolve()
     assert reabierta.estado() == "mapeada"
     assert json.loads((destino / "instancia.json").read_text(encoding="utf-8"))["estado"] == "mapeada"
+
+
+def test_informe_sobrevive_a_reabrir_y_terminar(tmp_path):
+    orig = tmp_path / "originales"
+    orig.mkdir()
+    destino = tmp_path / "inst"
+    inst = Instancia.crear(orig, destino)
+    informe = {"total_entrada": 3, "total_salida": 3, "por_carpeta": {"persona_1": 3}}
+    inst.guardar_informe(informe)
+    inst.establecer_estado("organizada")
+
+    reabierta = Instancia.abrir(destino)
+    assert reabierta.leer_informe() == informe
+
+    reabierta.terminar(confirmado=True)
+    terminada = Instancia.abrir(destino)
+    assert terminada.leer_informe() == informe
