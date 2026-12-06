@@ -31,3 +31,22 @@ def recortar_rostro(imagen: Image.Image, caja: tuple[int, int, int, int]) -> Ima
     """Devuelve una copia del recorte de rostro dado por (x, y, ancho, alto)."""
     x, y, ancho, alto = caja
     return imagen.crop((x, y, x + ancho, y + alto)).copy()
+
+
+def ampliar_caja(
+    caja: tuple[int, int, int, int],
+    tamano: tuple[int, int],
+    margen: float | None = None,
+) -> tuple[int, int, int, int]:
+    """Amplía cada lado de `caja` un `margen` y recorta a los límites de `tamano` (ancho, alto)."""
+    if margen is None:
+        margen = config.DETECCION_MARGEN
+    x, y, w, h = caja
+    img_w, img_h = tamano
+    mx = int(round(w * margen))
+    my = int(round(h * margen))
+    nx = max(0, x - mx)
+    ny = max(0, y - my)
+    nx2 = min(img_w, x + w + mx)
+    ny2 = min(img_h, y + h + my)
+    return (nx, ny, max(0, nx2 - nx), max(0, ny2 - ny))

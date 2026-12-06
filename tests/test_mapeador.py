@@ -187,3 +187,41 @@ def test_disco_lleno_sigue_propagando(tmp_path, monkeypatch):
     monkeypatch.setattr(inst.almacen, "guardar_foto", fail_guardar)
     with pytest.raises(OSError, match="No space left on device"):
         mapeador.mapear_instancia(inst)
+
+
+def test_miniatura_usa_caja_ampliada(tmp_path, monkeypatch):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    _crear_foto(orig / "a.jpg", tamano=(400, 400))
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    monkeypatch.setattr(mapeador, "precargar_modelos", lambda: None)
+    monkeypatch.setattr(mapeador, "detectar_rostros", lambda img: [(100, 100, 80, 80)])
+    monkeypatch.setattr(mapeador, "evaluar_calidad", lambda rec: None)
+    monkeypatch.setattr(mapeador, "detectar_puntos", lambda img, caja: [(10.0, 10.0)])
+    monkeypatch.setattr(
+        mapeador, "calcular_huella", lambda rec: np.zeros((512,), dtype=np.float32)
+    )
+
+    reg = mapeador.mapear_foto(orig / "a.jpg", "a.jpg", inst.almacen)
+    min_path = inst.almacen.ruta_miniatura((reg.foto_id, 0))
+    with Image.open(min_path) as min_img:
+        assert min_img.size == (120, 120)
+
+
+def test_registro_guarda_caja_original(tmp_path, monkeypatch):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    _crear_foto(orig / "a.jpg", tamano=(400, 400))
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    monkeypatch.setattr(mapeador, "precargar_modelos", lambda: None)
+    monkeypatch.setattr(mapeador, "detectar_rostros", lambda img: [(100, 100, 80, 80)])
+    monkeypatch.setattr(mapeador, "evaluar_calidad", lambda rec: None)
+    monkeypatch.setattr(mapeador, "detectar_puntos", lambda img, caja: [(10.0, 10.0)])
+    monkeypatch.setattr(
+        mapeador, "calcular_huella", lambda rec: np.zeros((512,), dtype=np.float32)
+    )
+
+    reg = mapeador.mapear_foto(orig / "a.jpg", "a.jpg", inst.almacen)
+    assert reg.rostros[0].caja == (100, 100, 80, 80)

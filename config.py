@@ -7,7 +7,8 @@ DETECCION_MARGEN = 0.25
 ROSTRO_TAMANO_MIN = 64
 BRILLO_MIN = 20
 BRILLO_MAX = 235
-NITIDEZ_MIN = 50.0  # Varianza del Laplaciano mínima (calibrado con recortes nítidos vs desenfoque gaussiano; ajustar con fotos reales en T11)
+NITIDEZ_MIN = 50.0  # Varianza del Laplaciano mínima medida sobre NITIDEZ_LADO x NITIDEZ_LADO; pendiente recalibrar con fotos reales del usuario
+NITIDEZ_LADO = 160
 
 UMBRAL_PERSONA = 0.8  # Provisional; se calibra en T12
 UMBRAL_GRUPO = 0.8  # Provisional; se calibra en T13

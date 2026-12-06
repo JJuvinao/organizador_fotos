@@ -10,7 +10,7 @@ from organizador.instancia import Instancia
 from organizador.mapeo.calidad import evaluar_calidad
 from organizador.mapeo.detector import detectar_rostros
 from organizador.mapeo.huellas import calcular_huella
-from organizador.mapeo.imagen import abrir_imagen, listar_fotos, recortar_rostro
+from organizador.mapeo.imagen import abrir_imagen, ampliar_caja, listar_fotos, recortar_rostro
 from organizador.mapeo.modelos import ErrorModelo, precargar_modelos
 from organizador.mapeo.puntos import detectar_puntos
 from organizador.modelos_datos import FotoRegistro, RostroRegistro
@@ -47,14 +47,15 @@ def mapear_foto(ruta: Path, ruta_relativa: str, almacen: Almacen) -> FotoRegistr
 
         rostros: list[RostroRegistro] = []
         for indice, caja in enumerate(cajas):
-            recorte_pil = recortar_rostro(imagen, caja)
+            caja_ampliada = ampliar_caja(caja, imagen.size)
+            recorte_pil = recortar_rostro(imagen, caja_ampliada)
             recorte_np = np.asarray(recorte_pil)
 
             motivo = evaluar_calidad(recorte_np)
             puntos: list[tuple[float, float]] | None = None
 
             if motivo is None:
-                puntos = detectar_puntos(imagen, caja)
+                puntos = detectar_puntos(imagen, caja_ampliada)
                 if puntos is None:
                     motivo = "sin_puntos"
 

@@ -7,8 +7,10 @@ import config
 
 
 def compute_sharpness(gray: np.ndarray) -> float:
-    """Calcula nitidez usando la varianza del Laplaciano."""
-    laplacian = cv2.Laplacian(gray, cv2.CV_64F)
+    """Calcula nitidez normalizada a NITIDEZ_LADO x NITIDEZ_LADO usando varianza del Laplaciano."""
+    lado = config.NITIDEZ_LADO
+    redim = cv2.resize(gray, (lado, lado), interpolation=cv2.INTER_AREA)
+    laplacian = cv2.Laplacian(redim, cv2.CV_64F)
     return float(laplacian.var())
 
 
