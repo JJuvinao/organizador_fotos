@@ -6,15 +6,12 @@ import cv2
 import numpy as np
 from typing import Tuple
 import logging
+import config
 
 logger = logging.getLogger(__name__)
 
-# Thresholds de calidad
-MIN_FACE_SIZE = 64  # pixels, mínimo para embedding útil
-MIN_SHARPNESS = 100.0  # Laplacian variance
+# Thresholds de calidad leídos desde config
 MIN_CONTRAST = 0.1  # Desviación estándar normalizada
-MIN_BRIGHTNESS = 20  # No demasiado oscuro
-MAX_BRIGHTNESS = 235  # No demasiado claro
 
 
 def compute_sharpness(gray: np.ndarray) -> float:
@@ -79,8 +76,27 @@ def compute_face_blur(face_crop: np.ndarray) -> float:
     return blur_score
 
 
-def compute_face_quality(face_crop: np.ndarray, 
-                        min_size: int = MIN_FACE_SIZE) -> Tuple[float, dict]:
+def evaluar_calidad(recorte: np.ndarray) -> str | None:
+    """Evalúa criterios independientes de calidad de un recorte facial."""
+    if recorte is None or recorte.size == 0:
+        return "muy_pequeno"
+    h, w = recorte.shape[:2]
+    if min(h, w) < config.ROSTRO_TAMANO_MIN:
+        return "muy_pequeno"
+    gray = cv2.cvtColor(recorte, cv2.COLOR_RGB2GRAY) if recorte.ndim == 3 else recorte
+    brightness = compute_brightness(gray)
+    if brightness < config.BRILLO_MIN:
+        return "oscuro"
+    if brightness > config.BRILLO_MAX:
+        return "sobreexpuesto"
+    sharpness = compute_sharpness(gray)
+    if sharpness < config.NITIDEZ_MIN:
+        return "borroso"
+    return None
+
+
+def compute_face_quality(face_crop: np.ndarray,
+                        min_size: int | None = None) -> Tuple[float, dict]:
     """
     Calcula puntuación de calidad integral de una cara.
     
@@ -91,6 +107,8 @@ def compute_face_quality(face_crop: np.ndarray,
     Returns:
         (quality_score [0, 1], metrics_dict)
     """
+    if min_size is None:
+        min_size = config.ROSTRO_TAMANO_MIN
     h, w = face_crop.shape[:2]
     gray = cv2.cvtColor(face_crop, cv2.COLOR_BGR2GRAY)
     
@@ -103,7 +121,7 @@ def compute_face_quality(face_crop: np.ndarray,
     
     # 2. Nitidez (40% del score)
     sharpness = compute_sharpness(gray)
-    sharpness_score = min(1.0, sharpness / MIN_SHARPNESS)
+    sharpness_score = min(1.0, sharpness / config.NITIDEZ_MIN)
     metrics['sharpness_score'] = float(sharpness_score)
     metrics['sharpness'] = float(sharpness)
     
@@ -115,8 +133,8 @@ def compute_face_quality(face_crop: np.ndarray,
     
     # 4. Brillo (5% del score - solo verificación)
     brightness = compute_brightness(gray)
-    is_too_dark = brightness < MIN_BRIGHTNESS
-    is_too_bright = brightness > MAX_BRIGHTNESS
+    is_too_dark = brightness < config.BRILLO_MIN
+    is_too_bright = brightness > config.BRILLO_MAX
     brightness_ok = 1.0 if not (is_too_dark or is_too_bright) else 0.5
     metrics['brightness_score'] = float(brightness_ok)
     metrics['brightness'] = float(brightness)

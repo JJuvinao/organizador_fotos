@@ -7,16 +7,15 @@ from scipy.cluster.hierarchy import linkage, fcluster
 from scipy.spatial.distance import pdist, squareform
 from typing import Dict, List, Tuple
 import logging
+import config
 
 logger = logging.getLogger(__name__)
 
-# Parámetros de clustering
-DEFAULT_DISTANCE_THRESHOLD = 0.6
-MERGE_THRESHOLD = 0.55  # Para fusión de clusters similares
+# Parámetros de clustering leídos desde config
 
 
 def cluster_embeddings_hierarchical(embeddings: np.ndarray,
-                                   distance_threshold: float = DEFAULT_DISTANCE_THRESHOLD,
+                                   distance_threshold: float | None = None,
                                    method: str = 'ward') -> np.ndarray:
     """
     Agrupa embeddings usando clustering jerárquico.
@@ -29,6 +28,8 @@ def cluster_embeddings_hierarchical(embeddings: np.ndarray,
     Returns:
         Array de cluster IDs de forma (n_faces,)
     """
+    if distance_threshold is None:
+        distance_threshold = config.UMBRAL_PERSONA
     if len(embeddings) < 2:
         return np.array([1])
     
@@ -48,8 +49,8 @@ def cluster_embeddings_hierarchical(embeddings: np.ndarray,
 
 def assign_person_ids_hierarchical(detection_results: list,
                                    embeddings_dict: Dict[str, np.ndarray],
-                                   distance_threshold: float = DEFAULT_DISTANCE_THRESHOLD,
-                                   merge_threshold: float = MERGE_THRESHOLD) -> Dict[str, List[str]]:
+                                   distance_threshold: float | None = None,
+                                   merge_threshold: float | None = None) -> Dict[str, List[str]]:
     """
     Agrupa rostros detectados en personas usando clustering jerárquico.
     
@@ -62,6 +63,10 @@ def assign_person_ids_hierarchical(detection_results: list,
     Returns:
         Dict {persona_N: [image_path1, image_path2, ...]}
     """
+    if distance_threshold is None:
+        distance_threshold = config.UMBRAL_PERSONA
+    if merge_threshold is None:
+        merge_threshold = config.UMBRAL_PERSONA
     if not detection_results:
         logger.warning("Sin resultados de detección para agrupar")
         return {}
@@ -122,7 +127,7 @@ def assign_person_ids_hierarchical(detection_results: list,
 
 def merge_similar_clusters(person_groups: Dict[str, List[str]],
                           cluster_embeddings: Dict[str, List[np.ndarray]],
-                          merge_threshold: float = MERGE_THRESHOLD) -> Dict[str, List[str]]:
+                          merge_threshold: float | None = None) -> Dict[str, List[str]]:
     """
     Detecta y fusiona clusters que probablemente sean la misma persona.
     
@@ -134,6 +139,8 @@ def merge_similar_clusters(person_groups: Dict[str, List[str]],
     Returns:
         Dict actualizado con clusters fusionados
     """
+    if merge_threshold is None:
+        merge_threshold = config.UMBRAL_PERSONA
     if len(person_groups) < 2:
         return person_groups
     
@@ -180,6 +187,8 @@ def compute_cluster_confidence(embeddings: np.ndarray) -> float:
     Returns:
         Confianza [0, 1]
     """
+    if distance_threshold is None:
+        distance_threshold = config.UMBRAL_PERSONA
     if len(embeddings) < 2:
         return 1.0
     

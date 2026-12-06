@@ -2,6 +2,7 @@ import numpy as np
 from pathlib import Path
 from PIL import Image as PILImage
 import logging
+import config
 
 from mediapipe.tasks.python.vision import (
     FaceDetector as MPFaceDetector,
@@ -12,11 +13,7 @@ from mediapipe.tasks.python.core.base_options import BaseOptions
 
 logger = logging.getLogger(__name__)
 
-IMAGE_EXTENSIONS = {
-    '.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp',
-    '.tiff', '.tif', '.avif', '.heic', '.heif',
-    '.jfif', '.pjpeg', '.pjp'
-}
+IMAGE_EXTENSIONS = config.EXTENSIONES_VALIDAS
 
 MODEL_PATH = Path(__file__).resolve().parents[2] / 'modelos' / 'face_detection.tflite'
 
@@ -24,7 +21,7 @@ MODEL_PATH = Path(__file__).resolve().parents[2] / 'modelos' / 'face_detection.t
 _options = FaceDetectorOptions(
     base_options=BaseOptions(model_asset_path=str(MODEL_PATH)),
     running_mode=RunningMode.IMAGE,
-    min_detection_confidence=0.15,  # Aumentado sensibilidad: 0.3 → 0.15
+    min_detection_confidence=config.DETECCION_CONFIANZA,
 )
 _detector = MPFaceDetector.create_from_options(_options)
 
@@ -70,7 +67,7 @@ def detect_faces_in_image(image_path):
 
     faces = []
     h, w, _ = bgr.shape
-    MARGIN_FACTOR = 0.25  # Margen más grande: 0.2 → 0.25
+    MARGIN_FACTOR = config.DETECCION_MARGEN
 
     raw_detections = []
     for detection in detections.detections:
@@ -115,7 +112,7 @@ def detect_faces_in_image(image_path):
                 inter = wi * hi
                 union = w1 * h1 + w2 * h2 - inter
                 iou = inter / union if union > 0 else 0
-                if iou > 0.35:  # Umbral más bajo: 0.5 → 0.35
+                if iou > config.DETECCION_IOU_DUPLICADOS:
                     is_duplicate = True
                     break
         if not is_duplicate:
