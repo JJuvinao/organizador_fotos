@@ -67,6 +67,42 @@ def test_api_mapeo_sin_modelo_devuelve_400(tmp_path, monkeypatch):
     resp = cliente.post("/api/mapeo/iniciar")
     assert resp.status_code == 400
     assert "face_landmarker.task" in resp.get_json()["error"]
+
+
+def test_comparar_antes_de_mapear_devuelve_409(tmp_path):
+    from organizador.instancia import Instancia
+
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    resp = cliente.post("/api/comparacion/iniciar")
+    assert resp.status_code == 409
+
+    inst.establecer_estado("mapeada")
+    app.config["ESTADO_APP"]["mapeo"]["en_curso"] = True
+    resp_en_curso = cliente.post("/api/comparacion/iniciar")
+    assert resp_en_curso.status_code == 409
+
+
+def test_salida_antes_de_comparar_devuelve_409(tmp_path):
+    from organizador.instancia import Instancia
+
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    inst.establecer_estado("mapeada")
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    resp = cliente.post("/api/salida")
+    assert resp.status_code == 409
     assert resp.get_json()["estado"] == "dentro_de_originales"
 
 
@@ -102,3 +138,39 @@ def test_api_mapeo_sin_modelo_devuelve_400(tmp_path, monkeypatch):
     resp = cliente.post("/api/mapeo/iniciar")
     assert resp.status_code == 400
     assert "face_landmarker.task" in resp.get_json()["error"]
+
+
+def test_comparar_antes_de_mapear_devuelve_409(tmp_path):
+    from organizador.instancia import Instancia
+
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    resp = cliente.post("/api/comparacion/iniciar")
+    assert resp.status_code == 409
+
+    inst.establecer_estado("mapeada")
+    app.config["ESTADO_APP"]["mapeo"]["en_curso"] = True
+    resp_en_curso = cliente.post("/api/comparacion/iniciar")
+    assert resp_en_curso.status_code == 409
+
+
+def test_salida_antes_de_comparar_devuelve_409(tmp_path):
+    from organizador.instancia import Instancia
+
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    inst.establecer_estado("mapeada")
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    resp = cliente.post("/api/salida")
+    assert resp.status_code == 409

@@ -59,3 +59,18 @@ def test_recorte_es_copia():
 
     assert np.array_equal(np.array(img), arr_orig)
     assert recorte.size == (40, 40)
+
+
+def test_detector_sin_codigo_heredado():
+    heredados = (
+        "IMAGE_EXTENSIONS",
+        "is_image_file",
+        "scan_images",
+        "_load_image_rgb",
+        "detect_faces_in_image",
+        "process_folder",
+        "_mediapipe_image_from_array",
+        "logging",
+    )
+    for nombre in heredados:
+        assert not hasattr(detector, nombre), f"detector aún contiene {nombre}"

@@ -328,8 +328,11 @@ def crear_app() -> Flask:
     def api_iniciar_comparacion():
         with estado_app["lock"]:
             inst: Instancia | None = estado_app["instancia"]
+            en_curso = estado_app["mapeo"]["en_curso"]
         if inst is None:
             return jsonify({"error": "No hay ninguna instancia abierta."}), 400
+        if en_curso or inst.estado() not in ("mapeada", "comparada"):
+            return jsonify({"error": "El mapeo debe estar terminado antes de comparar."}), 409
         try:
             resultado = comparar_instancia(inst)
         except Exception as exc:
@@ -349,10 +352,12 @@ def crear_app() -> Flask:
         with estado_app["lock"]:
             inst: Instancia | None = estado_app["instancia"]
             resultado = estado_app["resultado"]
-        if inst is None or resultado is None:
+        if inst is None:
+            return jsonify({"error": "No hay ninguna instancia abierta."}), 400
+        if inst.estado() != "comparada":
+            return jsonify({"error": "La instancia debe estar comparada antes de organizar la salida."}), 409
+        if resultado is None:
             return jsonify({"error": "No hay comparación lista para organizar."}), 400
-        if inst.estado() in ("organizada", "terminada"):
-            return jsonify({"error": "La instancia ya fue organizada."}), 409
         try:
             informe = organizar_salida(inst, resultado)
         except ErrorInstancia as exc:
