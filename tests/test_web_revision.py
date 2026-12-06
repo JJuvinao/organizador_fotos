@@ -1,0 +1,138 @@
+from pathlib import Path
+from PIL import Image
+
+from organizador.almacen import crear_foto_id
+from organizador.instancia import Instancia
+from organizador.modelos_datos import FotoRegistro, RostroRegistro
+from web.rutas import crear_app
+
+
+def _preparar_instancia(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    Image.new("RGB", (200, 200), color=(100, 120, 140)).save(orig / "ok.jpg")
+    Image.new("RGB", (300, 200), color=(80, 90, 100)).save(orig / "grupo.jpg")
+    Image.new("RGB", (150, 150), color=(50, 50, 50)).save(orig / "sola_mal.jpg")
+    Image.new("RGB", (100, 100), color=(10, 20, 30)).save(orig / "paisaje.jpg")
+
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    id_ok = crear_foto_id("ok.jpg")
+    inst.almacen.guardar_foto(FotoRegistro(
+        foto_id=id_ok,
+        ruta_relativa="ok.jpg",
+        estado="mapeada",
+        motivo=None,
+        rostros=[RostroRegistro(0, (10, 10, 80, 80), [(20.0, 20.0)], "mapeado", None)],
+    ))
+    inst.almacen.guardar_miniatura((id_ok, 0), Image.new("RGB", (80, 80)))
+
+    id_grupo = crear_foto_id("grupo.jpg")
+    inst.almacen.guardar_foto(FotoRegistro(
+        foto_id=id_grupo,
+        ruta_relativa="grupo.jpg",
+        estado="con_fallos",
+        motivo=None,
+        rostros=[
+            RostroRegistro(0, (10, 10, 80, 80), [(20.0, 20.0)], "mapeado", None),
+            RostroRegistro(1, (120, 10, 40, 40), None, "fallido", "muy_pequeno"),
+        ],
+    ))
+    inst.almacen.guardar_miniatura((id_grupo, 0), Image.new("RGB", (80, 80)))
+    inst.almacen.guardar_miniatura((id_grupo, 1), Image.new("RGB", (40, 40)))
+
+    id_sola = crear_foto_id("sola_mal.jpg")
+    inst.almacen.guardar_foto(FotoRegistro(
+        foto_id=id_sola,
+        ruta_relativa="sola_mal.jpg",
+        estado="con_fallos",
+        motivo=None,
+        rostros=[RostroRegistro(0, (10, 10, 64, 64), None, "fallido", "borroso")],
+    ))
+
+    id_paisaje = crear_foto_id("paisaje.jpg")
+    inst.almacen.guardar_foto(FotoRegistro(
+        foto_id=id_paisaje,
+        ruta_relativa="paisaje.jpg",
+        estado="sin_rostro",
+        motivo=None,
+        rostros=[],
+    ))
+    return inst
+
+
+def test_cada_foto_en_un_solo_lado(tmp_path):
+    inst = _preparar_instancia(tmp_path)
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    resp = cliente.get("/api/revision")
+    assert resp.status_code == 200
+    datos = resp.get_json()
+
+    todos_ids = (
+        [f["foto_id"] for f in datos["bien"]]
+        + [f["foto_id"] for f in datos["fallidas_grupales"]]
+        + [f["foto_id"] for f in datos["fallidas_individuales"]]
+        + [f["foto_id"] for f in datos["sin_rostro_o_error"]]
+    )
+    assert len(todos_ids) == len(set(todos_ids)) == 4
+
+
+def test_totales_cuadran(tmp_path):
+    inst = _preparar_instancia(tmp_path)
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    r = cliente.get("/api/revision").get_json()["resumen"]
+    assert r["bien"] + r["fallidas_grupales"] + r["fallidas_individuales"] + r["sin_rostro_o_error"] == r["total"]
+
+
+def test_grupal_con_un_fallo_va_a_la_derecha(tmp_path):
+    inst = _preparar_instancia(tmp_path)
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    datos = cliente.get("/api/revision").get_json()
+    assert [f["ruta_relativa"] for f in datos["fallidas_grupales"]] == ["grupo.jpg"]
+    assert len(datos["fallidas_grupales"][0]["rostros"]) == 2
+    assert [f["ruta_relativa"] for f in datos["bien"]] == ["ok.jpg"]
+
+
+def test_foto_id_inexistente_devuelve_404(tmp_path):
+    inst = _preparar_instancia(tmp_path)
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    assert cliente.get("/api/foto/" + ("a" * 40)).status_code == 404
+    assert cliente.get("/api/miniatura/" + ("a" * 40) + "/0").status_code == 404
+    assert cliente.get("/api/foto/invalido").status_code == 404
+
+
+def test_nombre_con_html_se_escapa(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    nombre_xss = "<img onerror=alert(1) src=x>.jpg"
+    inst.almacen.guardar_foto(FotoRegistro(
+        foto_id=crear_foto_id(nombre_xss),
+        ruta_relativa=nombre_xss,
+        estado="sin_rostro",
+        motivo=None,
+        rostros=[],
+    ))
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    js = Path("web/static/js/revision.js").read_text(encoding="utf-8")
+    assert "innerHTML" not in js
+    assert "textContent" in js
+
+    datos = cliente.get("/api/revision").get_json()
+    assert datos["sin_rostro_o_error"][0]["ruta_relativa"] == nombre_xss

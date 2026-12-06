@@ -1,8 +1,11 @@
 """Aplicación web Flask: solo orquestación y vistas, sin lógica de rostros."""
 
+from io import BytesIO
 from pathlib import Path
+import re
 import threading
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, send_file
+from PIL import Image, ImageDraw
 
 from organizador.instancia import (
     Instancia,
@@ -10,7 +13,11 @@ from organizador.instancia import (
     RutaInvalida,
     validar_ruta,
 )
+from organizador.mapeo.imagen import abrir_imagen
 from organizador.mapeo.mapeador import mapear_instancia
+from organizador.mapeo.puntos import dibujar_puntos
+
+_FOTO_ID_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
 def crear_app() -> Flask:
@@ -33,6 +40,10 @@ def crear_app() -> Flask:
     @app.get("/")
     def inicio():
         return render_template("inicio.html")
+
+    @app.get("/revision")
+    def revision():
+        return render_template("revision.html")
 
     @app.post("/api/instancia")
     def api_crear_instancia():
@@ -150,5 +161,115 @@ def crear_app() -> Flask:
                 "terminado": m["terminado"],
                 "error": m["error"],
             }), 200
+
+    def _vista_foto(reg) -> dict:
+        return {
+            "foto_id": reg.foto_id,
+            "ruta_relativa": reg.ruta_relativa,
+            "estado": reg.estado,
+            "motivo": reg.motivo,
+            "foto_url": f"/api/foto/{reg.foto_id}",
+            "rostros": [
+                {
+                    "indice": r.indice,
+                    "caja": list(r.caja),
+                    "estado": r.estado,
+                    "motivo": r.motivo,
+                    "miniatura_url": f"/api/miniatura/{reg.foto_id}/{r.indice}",
+                }
+                for r in reg.rostros
+            ],
+        }
+
+    @app.get("/api/revision")
+    def api_revision():
+        with estado_app["lock"]:
+            inst: Instancia | None = estado_app["instancia"]
+        if inst is None:
+            return jsonify({"error": "No hay ninguna instancia abierta."}), 400
+
+        registros = inst.almacen.listar_fotos()
+        bien = []
+        fallidas_grupales = []
+        fallidas_individuales = []
+        sin_rostro_o_error = []
+
+        for reg in registros:
+            vista = _vista_foto(reg)
+            if reg.estado in ("sin_rostro", "error"):
+                sin_rostro_o_error.append(vista)
+            elif reg.estado == "mapeada":
+                bien.append(vista)
+            elif len(reg.rostros) >= 2:
+                fallidas_grupales.append(vista)
+            else:
+                fallidas_individuales.append(vista)
+
+        resumen = {
+            "total": len(registros),
+            "bien": len(bien),
+            "fallidas_grupales": len(fallidas_grupales),
+            "fallidas_individuales": len(fallidas_individuales),
+            "sin_rostro_o_error": len(sin_rostro_o_error),
+        }
+        return jsonify({
+            "resumen": resumen,
+            "bien": bien,
+            "fallidas_grupales": fallidas_grupales,
+            "fallidas_individuales": fallidas_individuales,
+            "sin_rostro_o_error": sin_rostro_o_error,
+        }), 200
+
+    @app.get("/api/miniatura/<foto_id>/<int:indice>")
+    def api_miniatura(foto_id: str, indice: int):
+        with estado_app["lock"]:
+            inst: Instancia | None = estado_app["instancia"]
+        if inst is None or not _FOTO_ID_RE.match(foto_id):
+            return jsonify({"error": "No encontrado."}), 404
+
+        reg = inst.almacen.cargar_foto(foto_id)
+        if reg is None or indice < 0 or indice >= len(reg.rostros):
+            return jsonify({"error": "Miniatura no encontrada."}), 404
+
+        ruta_min = inst.almacen.ruta_miniatura((foto_id, indice)).resolve()
+        if inst.datos_dir.resolve() not in ruta_min.parents or not ruta_min.is_file():
+            return jsonify({"error": "Miniatura no encontrada."}), 404
+
+        with Image.open(ruta_min) as img:
+            con_puntos = dibujar_puntos(img, reg.rostros[indice].puntos)
+            buf = BytesIO()
+            con_puntos.save(buf, format="JPEG")
+            buf.seek(0)
+        return send_file(buf, mimetype="image/jpeg")
+
+    @app.get("/api/foto/<foto_id>")
+    def api_foto(foto_id: str):
+        with estado_app["lock"]:
+            inst: Instancia | None = estado_app["instancia"]
+        if inst is None or not _FOTO_ID_RE.match(foto_id):
+            return jsonify({"error": "No encontrado."}), 404
+
+        reg = inst.almacen.cargar_foto(foto_id)
+        if reg is None:
+            return jsonify({"error": "Foto no encontrada."}), 404
+
+        ruta_orig = (inst.originales / reg.ruta_relativa).resolve()
+        if inst.originales.resolve() not in ruta_orig.parents or not ruta_orig.is_file():
+            return jsonify({"error": "Archivo original no encontrado."}), 404
+
+        img = abrir_imagen(ruta_orig)
+        try:
+            draw = ImageDraw.Draw(img)
+            grosor = max(2, min(img.size) // 150)
+            for r in reg.rostros:
+                x, y, w, h = r.caja
+                color = (34, 197, 94) if r.estado == "mapeado" else (220, 38, 38)
+                draw.rectangle((x, y, x + w, y + h), outline=color, width=grosor)
+            buf = BytesIO()
+            img.save(buf, format="JPEG")
+            buf.seek(0)
+        finally:
+            img.close()
+        return send_file(buf, mimetype="image/jpeg")
 
     return app

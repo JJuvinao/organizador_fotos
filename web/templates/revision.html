@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizador de Fotos - Revisión del mapeo</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/revision.css') }}">
+</head>
+<body>
+    <header class="cabecera">
+        <div>
+            <h1>Revisión del mapeo</h1>
+            <p id="resumen-texto">Cargando resultados...</p>
+        </div>
+        <button id="btn-continuar-comparacion" type="button">Continuar a comparación</button>
+    </header>
+
+    <main class="rejilla">
+        <section class="columna">
+            <h2>Mapeadas correctamente (<span id="conteo-bien">0</span>)</h2>
+            <div id="lista-bien" class="lista-fotos"></div>
+        </section>
+
+        <section class="columna">
+            <h2>Con fallos o sin rostro</h2>
+
+            <h3>Grupales fallidas (<span id="conteo-grupales">0</span>)</h3>
+            <div id="lista-grupales" class="lista-fotos"></div>
+
+            <h3>Individuales fallidas (<span id="conteo-individuales">0</span>)</h3>
+            <div id="lista-individuales" class="lista-fotos"></div>
+
+            <h3>Sin rostro o con error (<span id="conteo-sin-rostro">0</span>)</h3>
+            <div id="lista-sin-rostro" class="lista-fotos"></div>
+        </section>
+    </main>
+
+    <p id="mensaje-error" class="error oculto"></p>
+
+    <script src="{{ url_for('static', filename='js/revision.js') }}"></script>
+</body>
+</html>
