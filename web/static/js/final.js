@@ -13,6 +13,7 @@
 
     let bytesALiberar = 0;
     let rutaFotos = "";
+    let datosPresentes = true;
 
     function formatearTamano(bytes) {
         if (bytes < 1024) {
@@ -22,6 +23,11 @@
             return `${(bytes / 1024).toFixed(1)} KB`;
         }
         return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function mostrarError(texto) {
+        mensajeError.textContent = texto;
+        mensajeError.classList.remove("oculto");
     }
 
     function mostrarInforme(informe) {
@@ -37,44 +43,52 @@
     }
 
     async function cargarFinal() {
-        let resp = await fetch("/api/final");
-        let datos = await resp.json();
-        if (!resp.ok) {
-            mensajeError.textContent = datos.error || "No se pudo cargar el estado final.";
-            mensajeError.classList.remove("oculto");
+        let res = await window.pedirJSON("/api/final");
+        if (!res.ok) {
+            mostrarError(res.datos.error || "No se pudo cargar el estado final.");
             return;
         }
+        let datos = res.datos;
 
         if (datos.estado === "comparada") {
-            const salidaResp = await fetch("/api/salida", { method: "POST" });
-            const salidaDatos = await salidaResp.json();
-            if (!salidaResp.ok) {
-                mensajeError.textContent = salidaDatos.error || "Error al copiar las fotos.";
-                mensajeError.classList.remove("oculto");
+            const salida = await window.pedirJSON("/api/salida", { method: "POST" });
+            if (!salida.ok) {
+                mostrarError(salida.datos.error || "Error al copiar las fotos.");
                 return;
             }
-            mostrarInforme(salidaDatos);
-            resp = await fetch("/api/final");
-            datos = await resp.json();
+            mostrarInforme(salida.datos);
+            res = await window.pedirJSON("/api/final");
+            if (!res.ok) {
+                mostrarError(res.datos.error || "No se pudo actualizar el estado final.");
+                return;
+            }
+            datos = res.datos;
         } else if (datos.informe) {
             mostrarInforme(datos.informe);
         }
 
         bytesALiberar = datos.espacio_datos_bytes || 0;
         rutaFotos = datos.ruta_fotos || "";
-        espacioDatos.textContent = `Archivos temporales en _datos/: ${formatearTamano(bytesALiberar)}`;
+        datosPresentes = Boolean(datos.datos_presentes);
 
         if (datos.estado === "terminada") {
+            espacioDatos.textContent = "Archivos temporales eliminados.";
             btnPedirTerminar.disabled = true;
             mensajeFinal.textContent = `Instancia terminada. Los archivos temporales fueron eliminados. Tus fotos organizadas están en ${rutaFotos}.`;
             mensajeFinal.classList.remove("oculto");
             btnNuevaInstancia.classList.remove("oculto");
+        } else if (!datosPresentes) {
+            espacioDatos.textContent =
+                "Los archivos temporales ya no existen (¿se borraron a mano?). Puedes terminar la instancia igualmente.";
+        } else {
+            espacioDatos.textContent = `Archivos temporales en _datos/: ${formatearTamano(bytesALiberar)}`;
         }
     }
 
     btnPedirTerminar.addEventListener("click", () => {
-        textoConfirmacion.textContent =
-            `Se borrará únicamente la carpeta _datos/ y se liberarán ${formatearTamano(bytesALiberar)}. Las fotos organizadas y originales no se tocarán.`;
+        textoConfirmacion.textContent = datosPresentes
+            ? `Se borrará únicamente la carpeta _datos/ y se liberarán ${formatearTamano(bytesALiberar)}. Las fotos organizadas y originales no se tocarán.`
+            : "Los archivos temporales ya no existen. Se marcará la instancia como terminada sin tocar tus fotos.";
         confirmacion.classList.remove("oculto");
     });
 
@@ -83,15 +97,13 @@
     });
 
     btnConfirmar.addEventListener("click", async () => {
-        const resp = await fetch("/api/terminar", {
+        const { ok, datos } = await window.pedirJSON("/api/terminar", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ confirmado: true }),
         });
-        const datos = await resp.json();
-        if (!resp.ok) {
-            mensajeError.textContent = datos.error || "No se pudo terminar la instancia.";
-            mensajeError.classList.remove("oculto");
+        if (!ok) {
+            mostrarError(datos.error || "No se pudo terminar la instancia.");
             return;
         }
         confirmacion.classList.add("oculto");

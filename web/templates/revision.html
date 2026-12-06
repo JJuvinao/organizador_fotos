@@ -37,6 +37,16 @@
 
     <p id="mensaje-error" class="error oculto"></p>
 
+    <section id="panel-datos-perdidos" class="tarjeta aviso oculto">
+        <p id="texto-datos-perdidos">No se encontraron los datos temporales de la instancia.</p>
+        <div class="acciones">
+            <button id="btn-volver-mapear" type="button">Volver a mapear</button>
+            <a href="/" class="boton secundario">Crear nueva instancia</a>
+        </div>
+        <p id="progreso-remapeo" class="oculto"></p>
+    </section>
+
+    <script src="{{ url_for('static', filename='js/api.js') }}"></script>
     <script src="{{ url_for('static', filename='js/revision.js') }}"></script>
 </body>
 </html>

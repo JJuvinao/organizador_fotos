@@ -290,3 +290,112 @@ def test_final_copia_si_estado_comparada_aunque_haya_informe(tmp_path):
     from pathlib import Path
     final_js = Path("web/static/js/final.js").read_text(encoding="utf-8")
     assert '!datos.informe && datos.estado === "comparada"' not in final_js
+
+
+def test_terminar_con_datos_sin_marcador_devuelve_409_json(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    inst.establecer_estado("organizada")
+    (inst.datos_dir / ".organizador").unlink()
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    resp = cliente.post("/api/terminar", json={"confirmado": True})
+    assert resp.status_code == 409
+    assert resp.is_json
+    assert "error" in resp.get_json()
+
+
+def test_error_inesperado_devuelve_json():
+    app = crear_app()
+
+    @app.get("/api/fallo-prueba")
+    def _fallo():
+        raise RuntimeError("boom")
+
+    cliente = app.test_client()
+    resp = cliente.get("/api/fallo-prueba")
+    assert resp.status_code == 500
+    assert resp.is_json
+    assert "Error inesperado" in resp.get_json()["error"]
+
+
+def test_revision_sin_datos_devuelve_409_datos_perdidos(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    inst.establecer_estado("mapeada")
+    inst.almacen.borrar_todo()
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    resp = cliente.get("/api/revision")
+    assert resp.status_code == 409
+    assert resp.get_json()["codigo"] == "datos_perdidos"
+
+    fid = crear_foto_id("a.jpg")
+    assert cliente.get(f"/api/foto/{fid}").status_code == 409
+    assert cliente.get(f"/api/miniatura/{fid}/0").status_code == 409
+
+
+def test_comparar_sin_datos_devuelve_409(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    inst.establecer_estado("mapeada")
+    inst.almacen.borrar_todo()
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    resp = cliente.post("/api/comparacion/iniciar")
+    assert resp.status_code == 409
+    assert resp.get_json()["codigo"] == "datos_perdidos"
+
+
+def test_salida_sin_datos_devuelve_409(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    inst.establecer_estado("comparada")
+    inst.almacen.borrar_todo()
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    app.config["ESTADO_APP"]["resultado"] = ResultadoComparacion({}, [], [], [], [])
+    cliente = app.test_client()
+
+    resp = cliente.post("/api/salida")
+    assert resp.status_code == 409
+    assert resp.get_json()["codigo"] == "datos_perdidos"
+
+
+def test_final_informa_datos_presentes(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    inst.establecer_estado("organizada")
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    assert cliente.get("/api/final").get_json()["datos_presentes"] is True
+    inst.almacen.borrar_todo()
+    assert cliente.get("/api/final").get_json()["datos_presentes"] is False
+
+
+def test_js_no_llama_resp_json_directo():
+    from pathlib import Path
+
+    for js in Path("web/static/js").glob("*.js"):
+        if js.name == "api.js":
+            continue
+        contenido = js.read_text(encoding="utf-8")
+        assert ".json()" not in contenido, f"{js} llama a .json() directo"

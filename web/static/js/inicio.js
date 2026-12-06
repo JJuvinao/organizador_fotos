@@ -29,16 +29,20 @@
 
     async function iniciarMapeo() {
         panelProgreso.classList.remove("oculto");
-        const resp = await fetch("/api/mapeo/iniciar", { method: "POST" });
-        if (!resp.ok) {
-            const err = await resp.json();
-            mostrarError(err.error || "No se pudo iniciar el mapeo.");
+        const { ok, datos } = await window.pedirJSON("/api/mapeo/iniciar", { method: "POST" });
+        if (!ok) {
+            mostrarError(datos.error || "No se pudo iniciar el mapeo.");
             panelProgreso.classList.add("oculto");
             return;
         }
         const timer = setInterval(async () => {
-            const estResp = await fetch("/api/mapeo/estado");
-            const est = await estResp.json();
+            const res = await window.pedirJSON("/api/mapeo/estado");
+            if (!res.ok) {
+                clearInterval(timer);
+                mostrarError(res.datos.error || "Error consultando el progreso.");
+                return;
+            }
+            const est = res.datos;
             const total = est.total || 0;
             const hechas = est.hechas || 0;
             barraProgreso.max = total > 0 ? total : 1;
@@ -58,7 +62,7 @@
     async function crearInstancia(continuar) {
         limpiarError();
         avisoContenido.classList.add("oculto");
-        const resp = await fetch("/api/instancia", {
+        const { ok, status, datos } = await window.pedirJSON("/api/instancia", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -67,12 +71,11 @@
                 continuar: continuar,
             }),
         });
-        const datos = await resp.json();
-        if (resp.status === 409 && datos.estado === "con_contenido") {
+        if (status === 409 && datos.estado === "con_contenido") {
             avisoContenido.classList.remove("oculto");
             return;
         }
-        if (!resp.ok) {
+        if (!ok) {
             mostrarError(datos.error || "Error al crear la instancia.");
             return;
         }
@@ -116,18 +119,19 @@
             async (ruta) => {
                 inputRuta.value = ruta;
                 actualizarBotonCrear();
-                const resp = await fetch("/api/instancia/abrir", {
+                const { ok, datos } = await window.pedirJSON("/api/instancia/abrir", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ ruta: ruta }),
                 });
-                const datos = await resp.json();
-                if (!resp.ok) {
+                if (!ok) {
                     mostrarError(datos.error || "No se pudo abrir la instancia.");
                     return;
                 }
                 if (datos.estado === "creada") {
                     await iniciarMapeo();
+                } else if (datos.estado === "organizada" || datos.estado === "terminada") {
+                    window.location.href = "/final";
                 } else {
                     window.location.href = "/revision";
                 }

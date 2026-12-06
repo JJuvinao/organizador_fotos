@@ -8,6 +8,20 @@
         sin_huella: "Sin huella facial",
     };
 
+    const panelPerdidos = document.getElementById("panel-datos-perdidos");
+    const btnVolverMapear = document.getElementById("btn-volver-mapear");
+    const progresoRemapeo = document.getElementById("progreso-remapeo");
+    const mensajeError = document.getElementById("mensaje-error");
+
+    function mostrarError(texto) {
+        mensajeError.textContent = texto;
+        mensajeError.classList.remove("oculto");
+    }
+
+    function mostrarDatosPerdidos() {
+        panelPerdidos.classList.remove("oculto");
+    }
+
     function crearTarjetaFoto(foto) {
         const tarjeta = document.createElement("div");
         tarjeta.className = "tarjeta-foto";
@@ -67,12 +81,13 @@
     }
 
     async function cargarRevision() {
-        const resp = await fetch("/api/revision");
-        const datos = await resp.json();
-        if (!resp.ok) {
-            const err = document.getElementById("mensaje-error");
-            err.textContent = datos.error || "No se pudo cargar la revisión.";
-            err.classList.remove("oculto");
+        const { ok, datos } = await window.pedirJSON("/api/revision");
+        if (!ok) {
+            if (datos.codigo === "datos_perdidos") {
+                mostrarDatosPerdidos();
+                return;
+            }
+            mostrarError(datos.error || "No se pudo cargar la revisión.");
             return;
         }
 
@@ -94,11 +109,55 @@
     document
         .getElementById("btn-continuar-comparacion")
         .addEventListener("click", async () => {
-            const resp = await fetch("/api/comparacion/iniciar", { method: "POST" });
-            if (resp.ok) {
-                window.location.href = "/final";
+            const { ok, datos } = await window.pedirJSON("/api/comparacion/iniciar", {
+                method: "POST",
+            });
+            if (!ok) {
+                if (datos.codigo === "datos_perdidos") {
+                    mostrarDatosPerdidos();
+                    return;
+                }
+                mostrarError(datos.error || "No se pudo iniciar la comparación.");
+                return;
             }
+            window.location.href = "/final";
         });
+
+    btnVolverMapear.addEventListener("click", async () => {
+        btnVolverMapear.disabled = true;
+        const reinicio = await window.pedirJSON("/api/instancia/reiniciar-mapeo", {
+            method: "POST",
+        });
+        if (!reinicio.ok) {
+            mostrarError(reinicio.datos.error || "No se pudo reiniciar el mapeo.");
+            btnVolverMapear.disabled = false;
+            return;
+        }
+        const inicio = await window.pedirJSON("/api/mapeo/iniciar", { method: "POST" });
+        if (!inicio.ok) {
+            mostrarError(inicio.datos.error || "No se pudo relanzar el mapeo.");
+            btnVolverMapear.disabled = false;
+            return;
+        }
+        progresoRemapeo.classList.remove("oculto");
+        const timer = setInterval(async () => {
+            const est = await window.pedirJSON("/api/mapeo/estado");
+            if (!est.ok) {
+                clearInterval(timer);
+                mostrarError(est.datos.error || "Error consultando el mapeo.");
+                return;
+            }
+            progresoRemapeo.textContent =
+                `${est.datos.hechas || 0} / ${est.datos.total || 0} fotos procesadas`;
+            if (est.datos.error) {
+                clearInterval(timer);
+                mostrarError(est.datos.error);
+            } else if (est.datos.terminado) {
+                clearInterval(timer);
+                window.location.reload();
+            }
+        }, 400);
+    });
 
     cargarRevision();
 })();

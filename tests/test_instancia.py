@@ -146,3 +146,38 @@ def test_crear_en_ruta_reutilizada_no_hereda_informe(tmp_path):
 
     inst2 = Instancia.crear(orig, destino, continuar_con_contenido=True)
     assert inst2.leer_informe() is None
+
+
+def test_terminar_con_datos_borrados_a_mano_termina(tmp_path):
+    orig = tmp_path / "originales"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    inst.establecer_estado("organizada")
+    inst.almacen.borrar_todo()
+    assert not inst.datos_dir.exists()
+
+    inst.terminar(confirmado=True)
+    assert inst.estado() == "terminada"
+
+
+def test_reiniciar_mapeo_recrea_datos_y_marcador(tmp_path):
+    orig = tmp_path / "originales"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    inst.establecer_estado("mapeada")
+    inst.almacen.borrar_todo()
+    assert not inst.datos_disponibles()
+
+    inst.reiniciar_mapeo()
+    assert inst.datos_disponibles()
+    assert inst.estado() == "creada"
+
+
+def test_reiniciar_mapeo_no_permitido_si_organizada(tmp_path):
+    orig = tmp_path / "originales"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    inst.establecer_estado("organizada")
+
+    with pytest.raises(ErrorInstancia):
+        inst.reiniciar_mapeo()

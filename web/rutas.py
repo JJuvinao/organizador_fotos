@@ -7,6 +7,7 @@ import re
 import threading
 from flask import Flask, jsonify, render_template, request, send_file
 from PIL import Image, ImageDraw
+from werkzeug.exceptions import HTTPException
 
 from organizador.comparacion.grupos import comparar_instancia
 from organizador.exploracion import ErrorExploracion, crear_carpeta, listar_carpeta
@@ -57,6 +58,29 @@ def crear_app() -> Flask:
             "error": None,
             "en_curso": False,
         }
+
+    @app.errorhandler(ErrorInstancia)
+    def _manejar_error_instancia(exc: ErrorInstancia):
+        if request.path.startswith("/api/"):
+            return jsonify({"error": str(exc)}), 409
+        return str(exc), 409
+
+    @app.errorhandler(Exception)
+    def _manejar_error_inesperado(exc: Exception):
+        if isinstance(exc, HTTPException):
+            return exc
+        app.logger.exception("Error inesperado en %s", request.path)
+        if request.path.startswith("/api/"):
+            return jsonify({"error": f"Error inesperado: {exc}"}), 500
+        return "Error inesperado", 500
+
+    def _respuesta_datos_perdidos(inst: Instancia):
+        if inst.estado() in ("mapeada", "comparada") and not inst.datos_disponibles():
+            return jsonify({
+                "error": "No se encontraron los datos temporales de la instancia (_datos/).",
+                "codigo": "datos_perdidos",
+            }), 409
+        return None
 
     @app.before_request
     def _verificar_host_local():
@@ -169,6 +193,20 @@ def crear_app() -> Flask:
 
         return jsonify({"estado": inst.estado(), "ruta": str(inst.ruta)}), 200
 
+    @app.post("/api/instancia/reiniciar-mapeo")
+    def api_reiniciar_mapeo():
+        with estado_app["lock"]:
+            inst: Instancia | None = estado_app["instancia"]
+            en_curso = estado_app["mapeo"]["en_curso"]
+        if inst is None:
+            return jsonify({"error": "No hay ninguna instancia abierta."}), 400
+        if en_curso:
+            return jsonify({"error": "Hay un mapeo en curso."}), 409
+        inst.reiniciar_mapeo()
+        with estado_app["lock"]:
+            _reiniciar_estado_instancia(inst, mapeo_terminado=False)
+        return jsonify({"estado": inst.estado()}), 200
+
     @app.post("/api/mapeo/iniciar")
     def api_iniciar_mapeo():
         with estado_app["lock"]:
@@ -249,6 +287,9 @@ def crear_app() -> Flask:
             inst: Instancia | None = estado_app["instancia"]
         if inst is None:
             return jsonify({"error": "No hay ninguna instancia abierta."}), 400
+        perdidos = _respuesta_datos_perdidos(inst)
+        if perdidos is not None:
+            return perdidos
 
         registros = inst.almacen.listar_fotos()
         bien = []
@@ -288,6 +329,9 @@ def crear_app() -> Flask:
             inst: Instancia | None = estado_app["instancia"]
         if inst is None or not _FOTO_ID_RE.match(foto_id):
             return jsonify({"error": "No encontrado."}), 404
+        perdidos = _respuesta_datos_perdidos(inst)
+        if perdidos is not None:
+            return perdidos
 
         reg = inst.almacen.cargar_foto(foto_id)
         if reg is None or indice < 0 or indice >= len(reg.rostros):
@@ -310,6 +354,12 @@ def crear_app() -> Flask:
             inst: Instancia | None = estado_app["instancia"]
         if inst is None or not _FOTO_ID_RE.match(foto_id):
             return jsonify({"error": "No encontrado."}), 404
+        perdidos = _respuesta_datos_perdidos(inst)
+        if perdidos is not None:
+            return perdidos
+        perdidos = _respuesta_datos_perdidos(inst)
+        if perdidos is not None:
+            return perdidos
 
         reg = inst.almacen.cargar_foto(foto_id)
         if reg is None:
@@ -343,6 +393,9 @@ def crear_app() -> Flask:
             return jsonify({"error": "No hay ninguna instancia abierta."}), 400
         if en_curso or inst.estado() not in ("mapeada", "comparada"):
             return jsonify({"error": "El mapeo debe estar terminado antes de comparar."}), 409
+        perdidos = _respuesta_datos_perdidos(inst)
+        if perdidos is not None:
+            return perdidos
         try:
             resultado = comparar_instancia(inst)
         except Exception as exc:
@@ -366,6 +419,9 @@ def crear_app() -> Flask:
             return jsonify({"error": "No hay ninguna instancia abierta."}), 400
         if inst.estado() != "comparada":
             return jsonify({"error": "La instancia debe estar comparada antes de organizar la salida."}), 409
+        perdidos = _respuesta_datos_perdidos(inst)
+        if perdidos is not None:
+            return perdidos
         if resultado is None:
             return jsonify({"error": "No hay comparación lista para organizar."}), 400
         try:
@@ -393,6 +449,7 @@ def crear_app() -> Flask:
             "estado": inst.estado(),
             "informe": inst.leer_informe(),
             "espacio_datos_bytes": bytes_datos,
+            "datos_presentes": inst.datos_disponibles(),
             "ruta_fotos": str(inst.fotos_dir),
         }), 200
 

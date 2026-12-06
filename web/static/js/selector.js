@@ -32,9 +32,8 @@
     async function cargarCarpeta(ruta) {
         limpiarError();
         const url = ruta ? `/api/carpetas?ruta=${encodeURIComponent(ruta)}` : "/api/carpetas";
-        const resp = await fetch(url);
-        const datos = await resp.json();
-        if (!resp.ok) {
+        const { ok, datos } = await window.pedirJSON(url);
+        if (!ok) {
             mostrarError(datos.error || "No se pudo abrir la carpeta.");
             return;
         }
@@ -120,13 +119,12 @@
     btnCrearNueva.addEventListener("click", async () => {
         limpiarError();
         const nombre = inputNueva.value;
-        const resp = await fetch("/api/carpetas/crear", {
+        const { ok, datos } = await window.pedirJSON("/api/carpetas/crear", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ ruta_padre: rutaActual, nombre: nombre }),
         });
-        const datos = await resp.json();
-        if (!resp.ok) {
+        if (!ok) {
             mostrarError(datos.error || "No se pudo crear la carpeta.");
             return;
         }

@@ -141,12 +141,25 @@ class Instancia:
     def establecer_estado(self, nuevo_estado: EstadoInstancia) -> None:
         self._escribir_meta(nuevo_estado)
 
+    def datos_disponibles(self) -> bool:
+        return (self.datos_dir / _MARCADOR).exists()
+
+    def reiniciar_mapeo(self) -> None:
+        if self.estado() in ("organizada", "terminada"):
+            raise ErrorInstancia("No se puede reiniciar el mapeo de una instancia organizada o terminada.")
+        self.datos_dir.mkdir(parents=True, exist_ok=True)
+        (self.datos_dir / _MARCADOR).write_text("organizador_fotos\n", encoding="utf-8")
+        self._escribir_meta("creada")
+
     def terminar(self, confirmado: bool) -> None:
         if not confirmado:
             raise ErrorInstancia("Se requiere confirmación para terminar la instancia.")
         if self.estado() != "organizada":
             raise ErrorInstancia("No se puede terminar una instancia cuya copia no está completa.")
-        if not (self.datos_dir / _MARCADOR).exists():
-            raise ErrorInstancia("Falta el marcador de seguridad en _datos/.")
-        self.almacen.borrar_todo()
+        if self.datos_dir.exists():
+            if not self.datos_disponibles():
+                raise ErrorInstancia(
+                    "Falta el marcador de seguridad en _datos/; no se borrará la carpeta por seguridad."
+                )
+            self.almacen.borrar_todo()
         self._escribir_meta("terminada")
