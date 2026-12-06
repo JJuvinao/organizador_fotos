@@ -263,3 +263,30 @@ def test_informe_en_orden_natural(tmp_path):
     assert resp.status_code == 200
     texto = resp.get_data(as_text=True)
     assert texto.index('"persona_2"') < texto.index('"persona_10"')
+
+
+def test_final_copia_si_estado_comparada_aunque_haya_informe(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    (orig / "a.jpg").write_bytes(b"img")
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    fid = crear_foto_id("a.jpg")
+    inst.almacen.guardar_foto(FotoRegistro(fid, "a.jpg", "sin_rostro", None, []))
+    inst.guardar_informe({"total_entrada": 99, "total_salida": 99, "por_carpeta": {}})
+    inst.establecer_estado("comparada")
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    app.config["ESTADO_APP"]["resultado"] = ResultadoComparacion({}, [], [fid], [], [])
+    cliente = app.test_client()
+
+    # Aunque haya un informe previo, el estado es "comparada", así que /api/salida debe copiar
+    resp = cliente.post("/api/salida")
+    assert resp.status_code == 200
+    assert resp.get_json()["total_salida"] == 1
+    assert (inst.fotos_dir / "sin_rostro" / "a.jpg").exists()
+
+    # Y final.js debe decidir por datos.estado === "comparada" sin exigir !datos.informe
+    from pathlib import Path
+    final_js = Path("web/static/js/final.js").read_text(encoding="utf-8")
+    assert '!datos.informe && datos.estado === "comparada"' not in final_js

@@ -87,7 +87,7 @@ class Instancia:
         inst.fotos_dir.mkdir(parents=True, exist_ok=True)
         inst.datos_dir.mkdir(parents=True, exist_ok=True)
         (inst.datos_dir / _MARCADOR).write_text("organizador_fotos\n", encoding="utf-8")
-        inst._escribir_meta("creada")
+        inst._escribir_meta("creada", reiniciar=True)
         return inst
 
     @classmethod
@@ -105,9 +105,9 @@ class Instancia:
     def _leer_meta(self) -> dict:
         return json.loads(self._meta_path.read_text(encoding="utf-8"))
 
-    def _escribir_meta(self, estado: EstadoInstancia) -> None:
+    def _escribir_meta(self, estado: EstadoInstancia, reiniciar: bool = False) -> None:
         datos: dict = {}
-        if self._meta_path.exists():
+        if not reiniciar and self._meta_path.exists():
             try:
                 datos = json.loads(self._meta_path.read_text(encoding="utf-8"))
             except Exception:

@@ -45,7 +45,7 @@
             return;
         }
 
-        if (!datos.informe && datos.estado === "comparada") {
+        if (datos.estado === "comparada") {
             const salidaResp = await fetch("/api/salida", { method: "POST" });
             const salidaDatos = await salidaResp.json();
             if (!salidaResp.ok) {

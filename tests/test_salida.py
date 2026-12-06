@@ -174,3 +174,49 @@ def test_reintento_no_borra_archivos_ajenos(tmp_path, monkeypatch):
         "b.jpg",
         "previo_usuario.jpg",
     ]
+
+
+def test_copias_json_se_guarda_aunque_falle_la_copia(tmp_path, monkeypatch):
+    _, inst, regs = _preparar_con_fotos(tmp_path, ["a.jpg", "b.jpg", "c.jpg"])
+    res = ResultadoComparacion(
+        {1: [regs[0].foto_id, regs[1].foto_id, regs[2].foto_id]}, [], [], [], []
+    )
+
+    original_copy2 = shutil.copy2
+    llamadas = {"n": 0}
+
+    def falla_en_tercera(src, dst):
+        llamadas["n"] += 1
+        if llamadas["n"] == 3:
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return original_copy2(src, dst)
+
+    monkeypatch.setattr(shutil, "copy2", falla_en_tercera)
+    with pytest.raises(OSError):
+        organizar_salida(inst, res)
+
+    assert (inst.datos_dir / "copias.json").exists()
+    monkeypatch.setattr(shutil, "copy2", original_copy2)
+    organizar_salida(inst, res)
+
+    archivos = sorted(p.name for p in (inst.fotos_dir / "persona_1").iterdir())
+    assert archivos == ["a.jpg", "b.jpg", "c.jpg"]
+
+
+def test_copias_json_no_se_reescribe_por_foto(tmp_path, monkeypatch):
+    import organizador.salida as salida_mod
+
+    nombres = [f"f_{i:03d}.jpg" for i in range(120)]
+    _, inst, regs = _preparar_con_fotos(tmp_path, nombres)
+    res = ResultadoComparacion({1: [r.foto_id for r in regs]}, [], [], [], [])
+
+    escrituras = {"n": 0}
+    original_guardar = salida_mod._guardar_copias
+
+    def contar_guardar(copias_path, rutas):
+        escrituras["n"] += 1
+        return original_guardar(copias_path, rutas)
+
+    monkeypatch.setattr(salida_mod, "_guardar_copias", contar_guardar)
+    organizar_salida(inst, res)
+    assert escrituras["n"] < 10

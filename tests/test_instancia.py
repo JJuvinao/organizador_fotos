@@ -133,3 +133,16 @@ def test_informe_sobrevive_a_reabrir_y_terminar(tmp_path):
     reabierta.terminar(confirmado=True)
     terminada = Instancia.abrir(destino)
     assert terminada.leer_informe() == informe
+
+
+def test_crear_en_ruta_reutilizada_no_hereda_informe(tmp_path):
+    orig = tmp_path / "originales"
+    orig.mkdir()
+    destino = tmp_path / "inst"
+    inst1 = Instancia.crear(orig, destino)
+    inst1.guardar_informe({"total_entrada": 2, "total_salida": 2, "por_carpeta": {"persona_1": 2}})
+    inst1.establecer_estado("organizada")
+    inst1.terminar(confirmado=True)
+
+    inst2 = Instancia.crear(orig, destino, continuar_con_contenido=True)
+    assert inst2.leer_informe() is None

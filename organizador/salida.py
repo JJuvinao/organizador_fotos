@@ -86,24 +86,29 @@ def organizar_salida(instancia: Instancia, resultado: ResultadoComparacion) -> I
     total_salida = 0
     registradas: list[str] = []
 
-    for nombre_carpeta, foto_ids in asignaciones:
-        if not foto_ids:
-            continue
-        dest_dir = instancia.fotos_dir / nombre_carpeta
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        copiadas = 0
-        for fid in foto_ids:
-            reg = mapa_registros.get(fid)
-            if reg is None:
-                raise ValueError(f"Registro no encontrado para foto_id={fid}")
-            origen = instancia.originales / reg.ruta_relativa
-            destino = _ruta_sin_colision(dest_dir, origen.name)
-            shutil.copy2(origen, destino)
-            registradas.append(str(destino))
+    try:
+        for nombre_carpeta, foto_ids in asignaciones:
+            if not foto_ids:
+                continue
+            dest_dir = instancia.fotos_dir / nombre_carpeta
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            copiadas = 0
+            for fid in foto_ids:
+                reg = mapa_registros.get(fid)
+                if reg is None:
+                    raise ValueError(f"Registro no encontrado para foto_id={fid}")
+                origen = instancia.originales / reg.ruta_relativa
+                destino = _ruta_sin_colision(dest_dir, origen.name)
+                shutil.copy2(origen, destino)
+                registradas.append(str(destino))
+                copiadas += 1
+                total_salida += 1
+                if total_salida % 50 == 0:
+                    _guardar_copias(copias_path, registradas)
+            por_carpeta[nombre_carpeta] = copiadas
+    finally:
+        if registradas:
             _guardar_copias(copias_path, registradas)
-            copiadas += 1
-            total_salida += 1
-        por_carpeta[nombre_carpeta] = copiadas
 
     if total_entrada != total_salida:
         raise RuntimeError(
