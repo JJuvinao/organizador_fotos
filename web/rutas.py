@@ -1,5 +1,6 @@
 """Aplicación web Flask: solo orquestación y vistas, sin lógica de rostros."""
 
+from dataclasses import asdict
 from io import BytesIO
 from pathlib import Path
 import re
@@ -7,6 +8,7 @@ import threading
 from flask import Flask, jsonify, render_template, request, send_file
 from PIL import Image, ImageDraw
 
+from organizador.comparacion.grupos import comparar_instancia
 from organizador.instancia import (
     Instancia,
     RutaConContenido,
@@ -16,6 +18,7 @@ from organizador.instancia import (
 from organizador.mapeo.imagen import abrir_imagen
 from organizador.mapeo.mapeador import mapear_instancia
 from organizador.mapeo.puntos import dibujar_puntos
+from organizador.salida import organizar_salida
 
 _FOTO_ID_RE = re.compile(r"^[0-9a-f]{40}$")
 
@@ -26,6 +29,8 @@ def crear_app() -> Flask:
 
     estado_app = {
         "instancia": None,
+        "resultado": None,
+        "informe": None,
         "mapeo": {
             "hechas": 0,
             "total": 0,
@@ -271,5 +276,40 @@ def crear_app() -> Flask:
         finally:
             img.close()
         return send_file(buf, mimetype="image/jpeg")
+
+    @app.post("/api/comparacion/iniciar")
+    def api_iniciar_comparacion():
+        with estado_app["lock"]:
+            inst: Instancia | None = estado_app["instancia"]
+        if inst is None:
+            return jsonify({"error": "No hay ninguna instancia abierta."}), 400
+        try:
+            resultado = comparar_instancia(inst)
+        except Exception as exc:
+            return jsonify({"error": str(exc)}), 500
+        with estado_app["lock"]:
+            estado_app["resultado"] = resultado
+        return jsonify({
+            "personas": len(resultado.por_persona),
+            "grupos_sin_coincidencia": len(resultado.grupos_sin_coincidencia),
+            "sin_rostro": len(resultado.sin_rostro),
+            "revisar": len(resultado.revisar),
+            "errores": len(resultado.errores),
+        }), 200
+
+    @app.post("/api/salida")
+    def api_salida():
+        with estado_app["lock"]:
+            inst: Instancia | None = estado_app["instancia"]
+            resultado = estado_app["resultado"]
+        if inst is None or resultado is None:
+            return jsonify({"error": "No hay comparación lista para organizar."}), 400
+        try:
+            informe = organizar_salida(inst, resultado)
+        except Exception as exc:
+            return jsonify({"error": str(exc)}), 500
+        with estado_app["lock"]:
+            estado_app["informe"] = informe
+        return jsonify(asdict(informe)), 200
 
     return app
