@@ -11,3 +11,11 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
+
+### Modelo de puntos faciales (MediaPipe)
+
+Descarga `face_landmarker.task` en la carpeta `modelos/`:
+
+```bash
+curl -L -o modelos/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+```
