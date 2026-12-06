@@ -18,7 +18,7 @@ IMAGE_EXTENSIONS = {
     '.jfif', '.pjpeg', '.pjp'
 }
 
-MODEL_PATH = Path(__file__).parent / 'face_detection.tflite'
+MODEL_PATH = Path(__file__).resolve().parents[2] / 'modelos' / 'face_detection.tflite'
 
 # Umbral más bajo para detectar más rostros (incluso parciales)
 _options = FaceDetectorOptions(
