@@ -13,3 +13,6 @@ tests/datos/*.jpeg
 tests/datos/*.png
 tests/datos/*.heic
 modelos/*.task
+diagnostico_salida/
+hoja.html
+etiquetas_plantilla.json
