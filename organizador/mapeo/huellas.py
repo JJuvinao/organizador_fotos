@@ -5,6 +5,8 @@ from PIL import Image as PILImage
 import torch
 from facenet_pytorch import InceptionResnetV1
 
+from organizador.mapeo.modelos import ErrorModelo
+
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 _model = None
 
@@ -13,7 +15,13 @@ def get_model() -> InceptionResnetV1:
     """Carga y devuelve el modelo FaceNet una sola vez."""
     global _model
     if _model is None:
-        _model = InceptionResnetV1(pretrained="vggface2").eval().to(DEVICE)
+        try:
+            _model = InceptionResnetV1(pretrained="vggface2").eval().to(DEVICE)
+        except Exception as exc:
+            raise ErrorModelo(
+                "No se pudo cargar el modelo FaceNet (la primera ejecución requiere "
+                f"conexión a internet para descargar los pesos): {exc}"
+            ) from exc
     return _model
 
 

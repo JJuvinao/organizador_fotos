@@ -44,6 +44,29 @@ def test_ruta_dentro_de_originales_devuelve_400(tmp_path):
         json={"originales": str(orig), "ruta": str(destino), "continuar": False},
     )
     assert resp.status_code == 400
+
+
+def test_api_mapeo_sin_modelo_devuelve_400(tmp_path, monkeypatch):
+    from organizador.instancia import Instancia
+    from organizador.mapeo.modelos import ErrorModelo
+    import web.rutas as rutas
+
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    def fail_precargar():
+        raise ErrorModelo("Falta modelos/face_landmarker.task")
+
+    monkeypatch.setattr(rutas, "precargar_modelos", fail_precargar)
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    resp = cliente.post("/api/mapeo/iniciar")
+    assert resp.status_code == 400
+    assert "face_landmarker.task" in resp.get_json()["error"]
     assert resp.get_json()["estado"] == "dentro_de_originales"
 
 
@@ -56,3 +79,26 @@ def test_json_invalido_devuelve_400():
         content_type="application/json",
     )
     assert resp.status_code == 400
+
+
+def test_api_mapeo_sin_modelo_devuelve_400(tmp_path, monkeypatch):
+    from organizador.instancia import Instancia
+    from organizador.mapeo.modelos import ErrorModelo
+    import web.rutas as rutas
+
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    def fail_precargar():
+        raise ErrorModelo("Falta modelos/face_landmarker.task")
+
+    monkeypatch.setattr(rutas, "precargar_modelos", fail_precargar)
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    resp = cliente.post("/api/mapeo/iniciar")
+    assert resp.status_code == 400
+    assert "face_landmarker.task" in resp.get_json()["error"]

@@ -18,6 +18,7 @@ from organizador.instancia import (
 )
 from organizador.mapeo.imagen import abrir_imagen
 from organizador.mapeo.mapeador import mapear_instancia
+from organizador.mapeo.modelos import ErrorModelo, precargar_modelos
 from organizador.mapeo.puntos import dibujar_puntos
 from organizador.salida import organizar_salida
 
@@ -132,6 +133,13 @@ def crear_app() -> Flask:
                 return jsonify({"error": "No hay ninguna instancia abierta."}), 400
             if estado_app["mapeo"]["en_curso"]:
                 return jsonify({"iniciado": True}), 202
+
+        try:
+            precargar_modelos()
+        except ErrorModelo as exc:
+            return jsonify({"error": str(exc)}), 400
+
+        with estado_app["lock"]:
             estado_app["mapeo"] = {
                 "hechas": 0,
                 "total": 0,

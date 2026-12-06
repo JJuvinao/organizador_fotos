@@ -12,6 +12,8 @@ from mediapipe.tasks.python.vision import (
     RunningMode,
 )
 
+from organizador.mapeo.modelos import ErrorModelo
+
 MODELO_PUNTOS = Path(__file__).resolve().parents[2] / "modelos" / "face_landmarker.task"
 _landmarker = None
 
@@ -20,16 +22,21 @@ def _obtener_landmarker() -> FaceLandmarker:
     global _landmarker
     if _landmarker is None:
         if not MODELO_PUNTOS.exists():
-            raise FileNotFoundError(
+            raise ErrorModelo(
                 f"No se encontró el modelo de puntos faciales en {MODELO_PUNTOS}. "
                 "Consulta el README.md para descargarlo."
             )
-        opciones = FaceLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(MODELO_PUNTOS)),
-            running_mode=RunningMode.IMAGE,
-            num_faces=1,
-        )
-        _landmarker = FaceLandmarker.create_from_options(opciones)
+        try:
+            opciones = FaceLandmarkerOptions(
+                base_options=BaseOptions(model_asset_path=str(MODELO_PUNTOS)),
+                running_mode=RunningMode.IMAGE,
+                num_faces=1,
+            )
+            _landmarker = FaceLandmarker.create_from_options(opciones)
+        except Exception as exc:
+            raise ErrorModelo(
+                f"No se pudo cargar el modelo de puntos faciales ({MODELO_PUNTOS}): {exc}"
+            ) from exc
     return _landmarker
 
 

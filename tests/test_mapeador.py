@@ -121,3 +121,69 @@ def test_disco_lleno_avisa(tmp_path, monkeypatch):
         mapeador.mapear_instancia(inst)
 
     assert inst.estado() == "creada"
+
+
+def test_error_del_detector_en_una_foto_no_aborta(tmp_path, monkeypatch):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    _crear_foto(orig / "a.jpg")
+    _crear_foto(orig / "b.jpg")
+    _crear_foto(orig / "c.jpg")
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    llamadas = {"n": 0}
+
+    def fake_detectar(img):
+        llamadas["n"] += 1
+        if llamadas["n"] == 2:
+            raise RuntimeError("Fallo interno en detector")
+        return []
+
+    monkeypatch.setattr(mapeador, "precargar_modelos", lambda: None)
+    monkeypatch.setattr(mapeador, "detectar_rostros", fake_detectar)
+
+    registros = mapeador.mapear_instancia(inst)
+    assert len(registros) == 3
+    por_ruta = {r.ruta_relativa: r for r in registros}
+    assert por_ruta["a.jpg"].estado == "sin_rostro"
+    assert por_ruta["b.jpg"].estado == "error"
+    assert por_ruta["b.jpg"].motivo == "RuntimeError: Fallo interno en detector"
+    assert por_ruta["c.jpg"].estado == "sin_rostro"
+
+
+def test_modelo_faltante_detiene_con_mensaje(tmp_path, monkeypatch):
+    from organizador.mapeo.modelos import ErrorModelo
+
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    _crear_foto(orig / "a.jpg")
+    _crear_foto(orig / "b.jpg")
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    def fail_precargar():
+        raise ErrorModelo("Falta modelos/face_landmarker.task")
+
+    monkeypatch.setattr(mapeador, "precargar_modelos", fail_precargar)
+
+    with pytest.raises(ErrorModelo, match="face_landmarker.task"):
+        mapeador.mapear_instancia(inst)
+
+    assert inst.almacen.listar_fotos() == []
+    assert inst.estado() == "creada"
+
+
+def test_disco_lleno_sigue_propagando(tmp_path, monkeypatch):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    _crear_foto(orig / "a.jpg")
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    monkeypatch.setattr(mapeador, "precargar_modelos", lambda: None)
+    monkeypatch.setattr(mapeador, "detectar_rostros", lambda img: [])
+
+    def fail_guardar(reg):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(inst.almacen, "guardar_foto", fail_guardar)
+    with pytest.raises(OSError, match="No space left on device"):
+        mapeador.mapear_instancia(inst)

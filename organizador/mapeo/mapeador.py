@@ -11,6 +11,7 @@ from organizador.mapeo.calidad import evaluar_calidad
 from organizador.mapeo.detector import detectar_rostros
 from organizador.mapeo.huellas import calcular_huella
 from organizador.mapeo.imagen import abrir_imagen, listar_fotos, recortar_rostro
+from organizador.mapeo.modelos import ErrorModelo, precargar_modelos
 from organizador.mapeo.puntos import detectar_puntos
 from organizador.modelos_datos import FotoRegistro, RostroRegistro
 
@@ -88,6 +89,18 @@ def mapear_foto(ruta: Path, ruta_relativa: str, almacen: Almacen) -> FotoRegistr
         )
         almacen.guardar_foto(registro)
         return registro
+    except (OSError, ErrorModelo):
+        raise
+    except Exception as exc:
+        registro = FotoRegistro(
+            foto_id=foto_id,
+            ruta_relativa=ruta_relativa,
+            estado="error",
+            motivo=f"{type(exc).__name__}: {exc}",
+            rostros=[],
+        )
+        almacen.guardar_foto(registro)
+        return registro
     finally:
         imagen.close()
 
@@ -97,6 +110,7 @@ def mapear_instancia(
     progreso: Callable[[int, int], None] | None = None,
 ) -> list[FotoRegistro]:
     """Mapea todas las fotos pendientes de una instancia, una por una."""
+    precargar_modelos()
     rutas = listar_fotos(instancia.originales)
     total = len(rutas)
     registros: list[FotoRegistro] = []

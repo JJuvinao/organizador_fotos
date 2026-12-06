@@ -20,6 +20,12 @@ Descarga `face_landmarker.task` en la carpeta `modelos/`:
 curl -L -o modelos/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
 ```
 
+Este archivo `.task` no se incluye en el repositorio; sin él, el mapeo se detendrá indicando que falta el modelo.
+
+### Pesos de FaceNet
+
+La primera vez que se ejecuta el mapeo, `facenet-pytorch` descarga automáticamente los pesos preentrenados (`vggface2`) desde internet y los guarda en caché local. Si no hay conexión en esa primera ejecución, el sistema avisará antes de iniciar el mapeo.
+
 ## Cómo ejecutar
 
 ```bash
