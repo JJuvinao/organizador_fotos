@@ -1,6 +1,6 @@
 # Organizador de Fotos
 
-Organiza fotos por persona en dos etapas separadas (mapeo y comparación), mostrando qué rostros se mapearon y cuáles fallaron, sin duplicar fotos.
+Organiza fotos por persona en dos etapas separadas (mapeo y comparación), mostrando qué rostros se mapearon y cuáles fallaron, sin modificar ni duplicar las fotos originales.
 
 ## Instalación
 
@@ -18,4 +18,40 @@ Descarga `face_landmarker.task` en la carpeta `modelos/`:
 
 ```bash
 curl -L -o modelos/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+```
+
+## Cómo ejecutar
+
+```bash
+source .venv/bin/activate
+python run.py
+```
+
+Luego abre `http://127.0.0.1:5000` en tu navegador. El servidor escucha únicamente en local (`127.0.0.1`).
+
+## Qué es una instancia
+
+Una **instancia** es un trabajo de organización definido por dos rutas:
+
+1. La carpeta con tus **fotos originales** (nunca se modifican ni se borran).
+2. La carpeta de la **instancia**, donde se crean:
+   - `fotos/`: las copias organizadas en carpetas.
+   - `_datos/`: archivos temporales del análisis (JSON, vectores `.npy` y miniaturas).
+
+Al pulsar **Terminar instancia** (con confirmación), se borra **únicamente** `_datos/`, conservando intactas todas las fotos organizadas en `fotos/` y tus originales.
+
+## Carpetas de salida (`fotos/`)
+
+Cada foto de entrada termina en **exactamente una** carpeta:
+
+- `persona_1`, `persona_2`, …: fotos de cada persona identificada (ordenadas de más a menos fotos). **Si una foto grupal coincide con varias personas, va únicamente a la carpeta de la primera persona que coincide**; no se duplica.
+- `grupos_sin_coincidencia`: fotos grupales que no coincidieron con ninguna persona ni con otro grupo.
+- `sin_rostro`: fotos donde no se detectó ningún rostro.
+- `revisar`: fotos individuales cuyo rostro falló el control de calidad/puntos/huella, o fotos grupales sin ningún rostro comparable que haya coincidido.
+- `errores`: archivos que no pudieron abrirse o estaban dañados.
+
+## Pruebas
+
+```bash
+.venv/bin/pytest -v
 ```
