@@ -54,6 +54,7 @@ class Almacen:
                 else None,
                 estado=r["estado"],
                 motivo=r["motivo"],
+                aviso=r.get("aviso"),
             )
             for r in datos["rostros"]
         ]

@@ -136,3 +136,54 @@ def test_nombre_con_html_se_escapa(tmp_path):
 
     datos = cliente.get("/api/revision").get_json()
     assert datos["sin_rostro_o_error"][0]["ruta_relativa"] == nombre_xss
+
+
+def _preparar_instancia_con_aviso(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    Image.new("RGB", (200, 200), color=(100, 120, 140)).save(orig / "aviso.jpg")
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    fid = crear_foto_id("aviso.jpg")
+    inst.almacen.guardar_foto(FotoRegistro(
+        foto_id=fid,
+        ruta_relativa="aviso.jpg",
+        estado="mapeada",
+        motivo=None,
+        rostros=[RostroRegistro(0, (10, 10, 80, 80), None, "mapeado", None, aviso="sin_puntos")],
+    ))
+    inst.almacen.guardar_miniatura((fid, 0), Image.new("RGB", (80, 80), color=(50, 60, 70)))
+    return inst, fid
+
+
+def test_revision_foto_con_aviso_va_a_la_izquierda(tmp_path):
+    inst, _ = _preparar_instancia_con_aviso(tmp_path)
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    datos = cliente.get("/api/revision").get_json()
+    assert [f["ruta_relativa"] for f in datos["bien"]] == ["aviso.jpg"]
+    assert datos["bien"][0]["rostros"][0]["aviso"] == "sin_puntos"
+
+
+def test_miniatura_sin_puntos_se_devuelve(tmp_path):
+    inst, fid = _preparar_instancia_con_aviso(tmp_path)
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    resp = cliente.get(f"/api/miniatura/{fid}/0")
+    assert resp.status_code == 200
+    assert resp.mimetype == "image/jpeg"
+
+
+def test_resumen_no_cuenta_avisos_como_fallos(tmp_path):
+    inst, _ = _preparar_instancia_con_aviso(tmp_path)
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    r = cliente.get("/api/revision").get_json()["resumen"]
+    assert r["bien"] == 1
+    assert r["fallidas_individuales"] == 0
+    assert r["fallidas_grupales"] == 0

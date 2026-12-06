@@ -53,13 +53,13 @@ def mapear_foto(ruta: Path, ruta_relativa: str, almacen: Almacen) -> FotoRegistr
 
             motivo = evaluar_calidad(recorte_np)
             puntos: list[tuple[float, float]] | None = None
+            aviso: str | None = None
 
             if motivo is None:
                 puntos = detectar_puntos(imagen, caja_ampliada)
                 if puntos is None:
-                    motivo = "sin_puntos"
+                    aviso = "sin_puntos"
 
-            if motivo is None:
                 try:
                     huella = calcular_huella(recorte_np)
                 except Exception:
@@ -77,6 +77,7 @@ def mapear_foto(ruta: Path, ruta_relativa: str, almacen: Almacen) -> FotoRegistr
                     puntos=puntos,
                     estado="mapeado" if motivo is None else "fallido",
                     motivo=motivo,
+                    aviso=aviso,
                 )
             )
 

@@ -275,6 +275,7 @@ def crear_app() -> Flask:
                     "caja": list(r.caja),
                     "estado": r.estado,
                     "motivo": r.motivo,
+                    "aviso": r.aviso,
                     "miniatura_url": f"/api/miniatura/{reg.foto_id}/{r.indice}",
                 }
                 for r in reg.rostros

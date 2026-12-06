@@ -12,7 +12,8 @@ class RostroRegistro:
     caja: tuple[int, int, int, int]  # x, y, ancho, alto en píxeles de la imagen ya orientada
     puntos: list[tuple[float, float]] | None
     estado: Literal["mapeado", "fallido"]
-    motivo: str | None  # "muy_pequeno" | "borroso" | "oscuro" | "sobreexpuesto" | "sin_puntos" | "sin_huella"
+    motivo: str | None  # "muy_pequeno" | "borroso" | "oscuro" | "sobreexpuesto" | "sin_huella"
+    aviso: str | None = None  # "sin_puntos" cuando el rostro es válido pero no se obtuvieron puntos
 
 
 @dataclass

@@ -20,7 +20,7 @@ Descarga `face_landmarker.task` en la carpeta `modelos/`:
 curl -L -o modelos/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
 ```
 
-Este archivo `.task` no se incluye en el repositorio; sin él, el mapeo se detendrá indicando que falta el modelo.
+Este archivo `.task` no se incluye en el repositorio; sin él, el mapeo se detendrá indicando que falta el modelo. Los puntos faciales son únicamente visuales (se dibujan en las miniaturas de revisión): si un rostro válido no obtiene puntos, igualmente se calcula su huella y participa en la comparación.
 
 ### Pesos de FaceNet
 

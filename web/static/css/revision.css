@@ -86,6 +86,12 @@ button {
     font-weight: 600;
 }
 
+.aviso-rostro {
+    font-size: 0.75rem;
+    margin-top: 0.25rem;
+    color: #4b5563;
+}
+
 .error {
     color: #b91c1c;
     font-weight: 600;

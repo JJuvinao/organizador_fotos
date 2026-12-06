@@ -225,3 +225,57 @@ def test_registro_guarda_caja_original(tmp_path, monkeypatch):
 
     reg = mapeador.mapear_foto(orig / "a.jpg", "a.jpg", inst.almacen)
     assert reg.rostros[0].caja == (100, 100, 80, 80)
+
+
+def test_rostro_sin_puntos_se_mapea_con_huella(tmp_path, monkeypatch):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    _crear_foto(orig / "a.jpg", tamano=(200, 200))
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    monkeypatch.setattr(mapeador, "detectar_rostros", lambda img: [(10, 10, 80, 80)])
+    monkeypatch.setattr(mapeador, "evaluar_calidad", lambda rec: None)
+    monkeypatch.setattr(mapeador, "detectar_puntos", lambda img, caja: None)
+    monkeypatch.setattr(
+        mapeador, "calcular_huella", lambda rec: np.ones((512,), dtype=np.float32)
+    )
+
+    reg = mapeador.mapear_foto(orig / "a.jpg", "a.jpg", inst.almacen)
+    rostro = reg.rostros[0]
+    assert rostro.estado == "mapeado"
+    assert rostro.motivo is None
+    assert rostro.puntos is None
+    assert rostro.aviso == "sin_puntos"
+    assert np.allclose(inst.almacen.cargar_huella((reg.foto_id, 0)), 1.0)
+
+
+def test_foto_con_rostro_sin_puntos_es_mapeada(tmp_path, monkeypatch):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    _crear_foto(orig / "a.jpg", tamano=(200, 200))
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    monkeypatch.setattr(mapeador, "detectar_rostros", lambda img: [(10, 10, 80, 80)])
+    monkeypatch.setattr(mapeador, "evaluar_calidad", lambda rec: None)
+    monkeypatch.setattr(mapeador, "detectar_puntos", lambda img, caja: None)
+    monkeypatch.setattr(
+        mapeador, "calcular_huella", lambda rec: np.ones((512,), dtype=np.float32)
+    )
+
+    reg = mapeador.mapear_foto(orig / "a.jpg", "a.jpg", inst.almacen)
+    assert reg.estado == "mapeada"
+
+
+def test_calidad_sigue_bloqueando(tmp_path, monkeypatch):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    _crear_foto(orig / "a.jpg", tamano=(200, 200))
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    monkeypatch.setattr(mapeador, "detectar_rostros", lambda img: [(10, 10, 80, 80)])
+    monkeypatch.setattr(mapeador, "evaluar_calidad", lambda rec: "borroso")
+
+    reg = mapeador.mapear_foto(orig / "a.jpg", "a.jpg", inst.almacen)
+    assert reg.estado == "con_fallos"
+    assert reg.rostros[0].estado == "fallido"
+    assert reg.rostros[0].motivo == "borroso"

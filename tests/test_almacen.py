@@ -83,3 +83,32 @@ def test_borrar_todo_solo_datos(tmp_path):
     assert not datos_dir.exists()
     assert externo.exists()
     assert externo.read_bytes() == b"original"
+
+
+def test_cargar_registro_antiguo_sin_aviso(tmp_path):
+    import json
+
+    almacen = Almacen(tmp_path / "_datos")
+    almacen._asegurar_directorios()
+    fid = crear_foto_id("vieja.jpg")
+    (almacen.fotos_dir / f"{fid}.json").write_text(
+        json.dumps({
+            "foto_id": fid,
+            "ruta_relativa": "vieja.jpg",
+            "estado": "mapeada",
+            "motivo": None,
+            "rostros": [
+                {
+                    "indice": 0,
+                    "caja": [1, 2, 80, 80],
+                    "puntos": [[10.0, 10.0]],
+                    "estado": "mapeado",
+                    "motivo": None,
+                }
+            ],
+        }),
+        encoding="utf-8",
+    )
+    reg = almacen.cargar_foto(fid)
+    assert reg is not None
+    assert reg.rostros[0].aviso is None

@@ -62,6 +62,11 @@
                 span.className = "motivo";
                 span.textContent = MOTIVOS[rostro.motivo] || rostro.motivo || "Fallido";
                 item.appendChild(span);
+            } else if (rostro.aviso === "sin_puntos") {
+                const span = document.createElement("span");
+                span.className = "aviso-rostro";
+                span.textContent = "sin puntos";
+                item.appendChild(span);
             }
 
             contMiniaturas.appendChild(item);
