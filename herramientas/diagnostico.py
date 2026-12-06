@@ -1,4 +1,4 @@
-"""Herramienta de diagnóstico de solo lectura para calibrar la comparación."""
+"""Herramienta de diagnóstico de solo lectura para validar y calibrar la comparación."""
 
 import argparse
 from html import escape
@@ -15,7 +15,6 @@ from scipy.spatial.distance import pdist
 
 import config
 from organizador.comparacion.personas import (
-    Persona,
     agrupar_rostros,
     asignar_fotos,
 )
@@ -176,96 +175,64 @@ def calcular_distribuciones_y_auc(
     }
 
 
-def barrido_umbrales(
-    huellas_ind: dict[RostroId, np.ndarray],
+def _evaluar_clusters(
+    grupos_rostros: list[list[RostroId]],
+    etiquetas: dict[RostroId, str],
+) -> dict[str, int]:
+    por_cluster: dict[int, set[str]] = {}
+    clusters_por_persona: dict[str, set[int]] = {}
+    for cid, rostros in enumerate(grupos_rostros):
+        for rid in rostros:
+            nombre = etiquetas.get(rid)
+            if nombre is None:
+                continue
+            por_cluster.setdefault(cid, set()).add(nombre)
+            clusters_por_persona.setdefault(nombre, set()).add(cid)
+
+    repartidas = sum(1 for cids in clusters_por_persona.values() if len(cids) > 1)
+    mezcladas = sum(1 for nombres in por_cluster.values() if len(nombres) > 1)
+    return {
+        "personas_obtenidas": len(por_cluster),
+        "repartidas": repartidas,
+        "mezcladas": mezcladas,
+    }
+
+
+def barrido_con_y_sin_regla(
+    huellas: dict[RostroId, np.ndarray],
     etiquetas: dict[RostroId, str],
     umbrales: list[float] | None = None,
-    metodos: tuple[str, ...] = ("average", "complete", "single"),
 ) -> list[dict]:
-    """Evalúa umbrales y métodos de enlace contando personas repartidas y carpetas mezcladas."""
+    """Evalúa umbrales de 0.8 a 1.4 (pasos de 0.05) con y sin regla de la misma foto."""
     if umbrales is None:
-        umbrales = [round(0.5 + 0.05 * i, 2) for i in range(17)]
+        umbrales = [round(0.8 + 0.05 * i, 2) for i in range(13)]
 
-    ids = [rid for rid in huellas_ind if rid in etiquetas]
+    huellas_etq = {rid: vec for rid, vec in huellas.items() if rid in etiquetas}
+    ids = sorted(huellas_etq.keys())
     if len(ids) < 2:
         return []
 
-    vectores = np.stack([np.asarray(huellas_ind[rid], dtype=np.float32) for rid in ids])
-    dists = pdist(vectores, metric="euclidean")
+    vectores = np.stack([np.asarray(huellas_etq[rid], dtype=np.float32) for rid in ids])
+    enlace_sin = linkage(pdist(vectores, metric="euclidean"), method="average")
 
     filas: list[dict] = []
-    for metodo in metodos:
-        enlace = linkage(dists, method=metodo)
-        for u in umbrales:
-            clusters_arr = fcluster(enlace, t=u, criterion="distance")
-            por_cluster: dict[int, set[str]] = {}
-            clusters_por_persona: dict[str, set[int]] = {}
-            for rid, cid in zip(ids, clusters_arr):
-                nombre = etiquetas[rid]
-                cid_int = int(cid)
-                por_cluster.setdefault(cid_int, set()).add(nombre)
-                clusters_por_persona.setdefault(nombre, set()).add(cid_int)
+    for u in umbrales:
+        personas_con = agrupar_rostros(huellas_etq, umbral=u)
+        grupos_con = [p.rostros for p in personas_con]
+        eval_con = _evaluar_clusters(grupos_con, etiquetas)
 
-            repartidas = sum(1 for cids in clusters_por_persona.values() if len(cids) > 1)
-            mezcladas = sum(1 for nombres in por_cluster.values() if len(nombres) > 1)
-            filas.append({
-                "metodo": metodo,
-                "umbral": float(u),
-                "personas_obtenidas": len(por_cluster),
-                "repartidas": repartidas,
-                "mezcladas": mezcladas,
-            })
+        etq_sin = fcluster(enlace_sin, t=u, criterion="distance")
+        grupos_sin_map: dict[int, list[RostroId]] = {}
+        for rid, cid in zip(ids, etq_sin):
+            grupos_sin_map.setdefault(int(cid), []).append(rid)
+        eval_sin = _evaluar_clusters(list(grupos_sin_map.values()), etiquetas)
+
+        filas.append({
+            "umbral": float(u),
+            "con_regla": eval_con,
+            "sin_regla": eval_sin,
+        })
     return filas
-
-
-def evaluar_criterio_grupos(
-    personas: list[Persona],
-    grupos: list[FotoRegistro],
-    huellas: dict[RostroId, np.ndarray],
-    etiquetas: dict[RostroId, str],
-    umbral: float = config.UMBRAL_PERSONA,
-) -> dict[str, dict[str, int]]:
-    """Compara criterio promedio vs rostro más cercano en fotos grupales."""
-    etq_persona: dict[int, set[str]] = {}
-    for p in personas:
-        nombres = {etiquetas[rid] for rid in p.rostros if rid in etiquetas}
-        etq_persona[p.id] = nombres
-
-    res = {
-        "promedio": {"aciertos": 0, "total": 0},
-        "mas_cercano": {"aciertos": 0, "total": 0},
-    }
-
-    for g in grupos:
-        comp = [(g.foto_id, r.indice) for r in g.rostros if r.estado == "mapeado" and (g.foto_id, r.indice) in huellas]
-        nombres_grupo = {etiquetas[rid] for rid in comp if rid in etiquetas}
-        if not comp or not nombres_grupo:
-            continue
-
-        for criterio in ("promedio", "mas_cercano"):
-            res[criterio]["total"] += 1
-            mejor_p = None
-            mejor_d = float("inf")
-            for p in personas:
-                dists_persona = []
-                for rid_g in comp:
-                    dists = [
-                        float(np.linalg.norm(huellas[rid_g] - huellas[rid_p]))
-                        for rid_p in p.rostros
-                        if rid_p in huellas
-                    ]
-                    if dists:
-                        val = float(np.mean(dists)) if criterio == "promedio" else float(np.min(dists))
-                        dists_persona.append(val)
-                if dists_persona:
-                    d_foto = min(dists_persona)
-                    if d_foto < mejor_d:
-                        mejor_d = d_foto
-                        mejor_p = p.id
-            if mejor_p is not None and mejor_d < umbral and (etq_persona[mejor_p] & nombres_grupo):
-                res[criterio]["aciertos"] += 1
-
-    return res
 
 
 def recalcular_margen(
@@ -279,7 +246,6 @@ def recalcular_margen(
 
     for m in margenes:
         huellas_m: dict[RostroId, np.ndarray] = {}
-        huellas_ind_m: dict[RostroId, np.ndarray] = {}
         for reg in registros:
             etiquetados = [r for r in reg.rostros if r.estado == "mapeado" and (reg.foto_id, r.indice) in etiquetas]
             if not etiquetados:
@@ -289,25 +255,20 @@ def recalcular_margen(
                 for r in etiquetados:
                     caja_m = ampliar_caja(r.caja, img.size, margen=m)
                     recorte = np.asarray(recortar_rostro(img, caja_m))
-                    vec = calcular_huella(recorte)
-                    rid = (reg.foto_id, r.indice)
-                    huellas_m[rid] = vec
-                    if len(reg.rostros) == 1:
-                        huellas_ind_m[rid] = vec
+                    huellas_m[(reg.foto_id, r.indice)] = calcular_huella(recorte)
             finally:
                 img.close()
 
         dist_info = calcular_distribuciones_y_auc(huellas_m, etiquetas)
-        barrido = barrido_umbrales(
-            huellas_ind_m, etiquetas, umbrales=[config.UMBRAL_PERSONA], metodos=("average",)
+        barrido = barrido_con_y_sin_regla(
+            huellas_m, etiquetas, umbrales=[config.UMBRAL_PERSONA]
         )
-        repartidas = barrido[0]["repartidas"] if barrido else 0
-        mezcladas = barrido[0]["mezcladas"] if barrido else 0
+        con = barrido[0]["con_regla"] if barrido else {"repartidas": 0, "mezcladas": 0}
         resultados.append({
             "margen": m,
             "auc": dist_info["auc"],
-            "repartidas": repartidas,
-            "mezcladas": mezcladas,
+            "repartidas": con["repartidas"],
+            "mezcladas": con["mezcladas"],
         })
     return resultados
 
@@ -318,9 +279,9 @@ def main() -> None:
 
     p_plan = sub.add_parser("plantilla", help="Genera hoja.html y etiquetas_plantilla.json")
     p_plan.add_argument("ruta_instancia")
-    p_plan.add_argument("--salida", default="diagnostico_salida")
+    p_plan.add_argument("salida", nargs="?", default="diagnostico_salida")
 
-    p_dist = sub.add_parser("distancias", help="Calcula distribuciones, AUC, barrido y grupos")
+    p_dist = sub.add_parser("distancias", help="Calcula distribuciones, AUC y barrido con/sin regla")
     p_dist.add_argument("ruta_instancia")
     p_dist.add_argument("etiquetas")
 
@@ -341,10 +302,16 @@ def main() -> None:
         dist = calcular_distribuciones_y_auc(huellas, etiquetas)
         print("Distancias y AUC:", json.dumps(dist, indent=2))
 
-        personas = agrupar_rostros(huellas)
-        grupos = [r for r in registros if len(r.rostros) >= 2]
-        crit = evaluar_criterio_grupos(personas, grupos, huellas, etiquetas)
-        print("Grupos promedio vs mas_cercano:", json.dumps(crit, indent=2))
+        filas = barrido_con_y_sin_regla(huellas, etiquetas)
+        print("Barrido de umbrales (con vs sin regla de la misma foto):")
+        for f in filas:
+            c = f["con_regla"]
+            s = f["sin_regla"]
+            print(
+                f"  u={f['umbral']:.2f} | "
+                f"CON: personas={c['personas_obtenidas']} repartidas={c['repartidas']} mezcladas={c['mezcladas']} | "
+                f"SIN: personas={s['personas_obtenidas']} repartidas={s['repartidas']} mezcladas={s['mezcladas']}"
+            )
     elif args.comando == "margen":
         registros, _ = _cargar_datos_instancia(inst)
         etiquetas = _cargar_etiquetas(registros, Path(args.etiquetas))

@@ -3,13 +3,11 @@ import numpy as np
 from PIL import Image
 
 from herramientas.diagnostico import (
-    barrido_umbrales,
+    barrido_con_y_sin_regla,
     calcular_distribuciones_y_auc,
-    evaluar_criterio_grupos,
     generar_plantilla,
 )
 from organizador.almacen import crear_foto_id
-from organizador.comparacion.personas import Persona
 from organizador.instancia import Instancia
 from organizador.modelos_datos import FotoRegistro, RostroRegistro
 
@@ -38,60 +36,42 @@ def test_distancias_mismo_vs_distinto():
     assert res["auc"] == 1.0
 
 
-def test_barrido_de_umbrales_cuenta_repartidas_y_mezcladas():
+def test_barrido_cuenta_repartidas_y_mezcladas():
     huellas = {
         ("a1", 0): _vec(0.0),
-        ("a2", 0): _vec(0.7),
-        ("b1", 0): _vec(1.5),
+        ("a2", 0): _vec(0.9),
+        ("b1", 0): _vec(3.0),
     }
     etiquetas = {
         ("a1", 0): "Ana",
         ("a2", 0): "Ana",
         ("b1", 0): "Luis",
     }
-    filas = barrido_umbrales(huellas, etiquetas, umbrales=[0.5, 0.8, 2.0], metodos=("average",))
+    filas = barrido_con_y_sin_regla(huellas, etiquetas, umbrales=[0.8, 1.0, 3.0])
     por_u = {round(f["umbral"], 2): f for f in filas}
 
-    # A 0.5: Ana queda en 2 clusters (1 repartida), 0 mezcladas
-    assert por_u[0.5]["repartidas"] == 1
-    assert por_u[0.5]["mezcladas"] == 0
-    # A 0.8: Ana en 1 cluster, Luis aparte -> 0 repartidas, 0 mezcladas
-    assert por_u[0.8]["repartidas"] == 0
-    assert por_u[0.8]["mezcladas"] == 0
-    # A 2.0: todos juntos -> 0 repartidas, 1 mezclada
-    assert por_u[2.0]["repartidas"] == 0
-    assert por_u[2.0]["mezcladas"] == 1
+    assert por_u[0.8]["con_regla"]["repartidas"] == 1
+    assert por_u[0.8]["con_regla"]["mezcladas"] == 0
+    assert por_u[1.0]["con_regla"]["repartidas"] == 0
+    assert por_u[1.0]["con_regla"]["mezcladas"] == 0
+    assert por_u[3.0]["con_regla"]["repartidas"] == 0
+    assert por_u[3.0]["con_regla"]["mezcladas"] == 1
 
 
-def test_criterio_promedio_vs_mas_cercano():
-    # Persona 1 (Ana) tiene dos fotos muy distintas (0.0 y 2.0); grupo tiene un rostro en 0.1
-    # Promedio = (0.1 + 1.9)/2 = 1.0 (falla umbral 0.8); más cercano = 0.1 (acierta)
-    ana = Persona(id=1, rostros=[("a1", 0), ("a2", 0)], fotos=["a1", "a2"])
+def test_regla_misma_foto_reduce_mezcladas():
+    # Dos personas distintas en la misma foto con huellas muy cercanas
     huellas = {
-        ("a1", 0): _vec(0.0),
-        ("a2", 0): _vec(2.0),
-        ("g1", 0): _vec(0.1),
-        ("g1", 1): _vec(9.0),
+        ("g1", 0): _vec(0.0),
+        ("g1", 1): _vec(0.3),
     }
     etiquetas = {
-        ("a1", 0): "Ana",
-        ("a2", 0): "Ana",
         ("g1", 0): "Ana",
         ("g1", 1): "Luis",
     }
-    grupo = FotoRegistro(
-        foto_id="g1",
-        ruta_relativa="g1.jpg",
-        estado="mapeada",
-        motivo=None,
-        rostros=[
-            RostroRegistro(0, (0, 0, 80, 80), [(1.0, 1.0)], "mapeado", None),
-            RostroRegistro(1, (90, 0, 80, 80), [(2.0, 2.0)], "mapeado", None),
-        ],
-    )
-    res = evaluar_criterio_grupos([ana], [grupo], huellas, etiquetas, umbral=0.8)
-    assert res["promedio"]["aciertos"] == 0
-    assert res["mas_cercano"]["aciertos"] == 1
+    filas = barrido_con_y_sin_regla(huellas, etiquetas, umbrales=[1.05])
+    fila = filas[0]
+    assert fila["sin_regla"]["mezcladas"] == 1
+    assert fila["con_regla"]["mezcladas"] == 0
 
 
 def test_plantilla_incluye_todos_los_rostros(tmp_path):
