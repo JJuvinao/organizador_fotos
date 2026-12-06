@@ -50,6 +50,10 @@ def crear_app() -> Flask:
     def revision():
         return render_template("revision.html")
 
+    @app.get("/final")
+    def final():
+        return render_template("final.html")
+
     @app.post("/api/instancia")
     def api_crear_instancia():
         datos = request.get_json(silent=True)
@@ -311,5 +315,39 @@ def crear_app() -> Flask:
         with estado_app["lock"]:
             estado_app["informe"] = informe
         return jsonify(asdict(informe)), 200
+
+    @app.get("/api/final")
+    def api_estado_final():
+        with estado_app["lock"]:
+            inst: Instancia | None = estado_app["instancia"]
+            informe = estado_app["informe"]
+        if inst is None:
+            return jsonify({"error": "No hay ninguna instancia abierta."}), 400
+        bytes_datos = 0
+        if inst.datos_dir.exists():
+            bytes_datos = sum(
+                p.stat().st_size for p in inst.datos_dir.rglob("*") if p.is_file()
+            )
+        return jsonify({
+            "estado": inst.estado(),
+            "informe": asdict(informe) if informe is not None else None,
+            "espacio_datos_bytes": bytes_datos,
+        }), 200
+
+    @app.post("/api/terminar")
+    def api_terminar():
+        datos = request.get_json(silent=True)
+        if not isinstance(datos, dict) or datos.get("confirmado") is not True:
+            return jsonify({"error": "Se requiere confirmación explícita para terminar la instancia."}), 400
+
+        with estado_app["lock"]:
+            inst: Instancia | None = estado_app["instancia"]
+        if inst is None:
+            return jsonify({"error": "No hay ninguna instancia abierta."}), 400
+        if inst.estado() != "organizada":
+            return jsonify({"error": "No se puede terminar antes de organizar las fotos de salida."}), 409
+
+        inst.terminar(confirmado=True)
+        return jsonify({"estado": inst.estado()}), 200
 
     return app

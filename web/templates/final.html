@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizador de Fotos - Resultado final</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/estilo.css') }}">
+</head>
+<body>
+    <main class="contenedor">
+        <h1>Organización completada</h1>
+
+        <section class="tarjeta">
+            <h2>Informe de salida</h2>
+            <p id="resumen-salida">Cargando informe...</p>
+            <ul id="lista-carpetas"></ul>
+        </section>
+
+        <section id="panel-terminar" class="tarjeta">
+            <h2>Cerrar instancia</h2>
+            <p id="espacio-datos">Calculando espacio temporal...</p>
+            <button id="btn-pedir-terminar" type="button">Terminar instancia</button>
+
+            <div id="confirmacion-terminar" class="aviso oculto">
+                <p id="texto-confirmacion"></p>
+                <div class="acciones">
+                    <button id="btn-cancelar-terminar" type="button" class="secundario">Cancelar</button>
+                    <button id="btn-confirmar-terminar" type="button">Confirmar y borrar temporales</button>
+                </div>
+            </div>
+        </section>
+
+        <p id="mensaje-final" class="oculto"></p>
+        <p id="mensaje-error" class="error oculto"></p>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/final.js') }}"></script>
+</body>
+</html>
