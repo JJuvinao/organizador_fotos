@@ -5,7 +5,7 @@ import pytest
 
 from organizador.almacen import crear_foto_id
 from organizador.comparacion.grupos import ResultadoComparacion
-from organizador.instancia import Instancia
+from organizador.instancia import ErrorInstancia, Instancia
 from organizador.modelos_datos import FotoRegistro
 from organizador.salida import organizar_salida
 
@@ -104,3 +104,73 @@ def test_originales_intactos(tmp_path):
         if p.is_file()
     }
     assert hashes_antes == hashes_despues
+
+
+def test_segunda_copia_lanza_error_y_no_duplica(tmp_path):
+    _, inst, regs = _preparar_con_fotos(tmp_path, ["a.jpg", "b.jpg"])
+    res = ResultadoComparacion({1: [regs[0].foto_id, regs[1].foto_id]}, [], [], [], [])
+
+    organizar_salida(inst, res)
+    with pytest.raises(ErrorInstancia):
+        organizar_salida(inst, res)
+
+    archivos = sorted(p.name for p in (inst.fotos_dir / "persona_1").iterdir())
+    assert archivos == ["a.jpg", "b.jpg"]
+
+
+def test_reintento_tras_fallo_no_deja_copias_viejas(tmp_path, monkeypatch):
+    _, inst, regs = _preparar_con_fotos(tmp_path, ["a.jpg", "b.jpg"])
+    res = ResultadoComparacion({1: [regs[0].foto_id, regs[1].foto_id]}, [], [], [], [])
+
+    original_copy2 = shutil.copy2
+    llamadas = {"n": 0}
+
+    def copy2_falla_en_segunda(src, dst):
+        llamadas["n"] += 1
+        if llamadas["n"] == 2:
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return original_copy2(src, dst)
+
+    monkeypatch.setattr(shutil, "copy2", copy2_falla_en_segunda)
+    with pytest.raises(OSError, match="No space left on device"):
+        organizar_salida(inst, res)
+
+    monkeypatch.setattr(shutil, "copy2", original_copy2)
+    organizar_salida(inst, res)
+
+    archivos = sorted(p.name for p in (inst.fotos_dir / "persona_1").iterdir())
+    assert archivos == ["a.jpg", "b.jpg"]
+
+
+def test_reintento_no_borra_archivos_ajenos(tmp_path, monkeypatch):
+    _, inst, regs = _preparar_con_fotos(tmp_path, ["a.jpg", "b.jpg"])
+    carpeta = inst.fotos_dir / "persona_1"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ajeno = carpeta / "previo_usuario.jpg"
+    ajeno.write_bytes(b"usuario")
+
+    res = ResultadoComparacion({1: [regs[0].foto_id, regs[1].foto_id]}, [], [], [], [])
+
+    original_copy2 = shutil.copy2
+    llamadas = {"n": 0}
+
+    def copy2_falla_en_segunda(src, dst):
+        llamadas["n"] += 1
+        if llamadas["n"] == 2:
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return original_copy2(src, dst)
+
+    monkeypatch.setattr(shutil, "copy2", copy2_falla_en_segunda)
+    with pytest.raises(OSError):
+        organizar_salida(inst, res)
+
+    monkeypatch.setattr(shutil, "copy2", original_copy2)
+    organizar_salida(inst, res)
+
+    assert ajeno.exists()
+    assert ajeno.read_bytes() == b"usuario"
+    assert sorted(p.name for p in carpeta.iterdir()) == [
+        "a.jpg",
+        "b.jpg",
+        "previo_usuario.jpg",
+    ]

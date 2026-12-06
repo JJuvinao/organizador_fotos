@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw
 
 from organizador.comparacion.grupos import comparar_instancia
 from organizador.instancia import (
+    ErrorInstancia,
     Instancia,
     RutaConContenido,
     RutaInvalida,
@@ -308,8 +309,12 @@ def crear_app() -> Flask:
             resultado = estado_app["resultado"]
         if inst is None or resultado is None:
             return jsonify({"error": "No hay comparación lista para organizar."}), 400
+        if inst.estado() in ("organizada", "terminada"):
+            return jsonify({"error": "La instancia ya fue organizada."}), 409
         try:
             informe = organizar_salida(inst, resultado)
+        except ErrorInstancia as exc:
+            return jsonify({"error": str(exc)}), 409
         except Exception as exc:
             return jsonify({"error": str(exc)}), 500
         with estado_app["lock"]:

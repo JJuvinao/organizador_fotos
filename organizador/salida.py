@@ -1,11 +1,12 @@
 """Copia de fotos organizadas a carpetas de salida y verificación de totales."""
 
 from dataclasses import dataclass
+import json
 from pathlib import Path
 import shutil
 
 from organizador.comparacion.grupos import ResultadoComparacion
-from organizador.instancia import Instancia
+from organizador.instancia import ErrorInstancia, Instancia
 
 
 @dataclass
@@ -29,8 +30,34 @@ def _ruta_sin_colision(carpeta: Path, nombre_archivo: str) -> Path:
         n += 1
 
 
+def _limpiar_copias_previas(instancia: Instancia, copias_path: Path) -> None:
+    if not copias_path.exists():
+        return
+    try:
+        rutas = json.loads(copias_path.read_text(encoding="utf-8"))
+    except Exception:
+        rutas = []
+    fotos_root = instancia.fotos_dir.resolve()
+    for ruta_str in rutas:
+        destino = Path(ruta_str).resolve()
+        if fotos_root in destino.parents and destino.is_file():
+            destino.unlink()
+    copias_path.unlink(missing_ok=True)
+
+
+def _guardar_copias(copias_path: Path, rutas: list[str]) -> None:
+    copias_path.parent.mkdir(parents=True, exist_ok=True)
+    copias_path.write_text(
+        json.dumps(rutas, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+
 def organizar_salida(instancia: Instancia, resultado: ResultadoComparacion) -> Informe:
     """Copia cada foto a su única carpeta destino sin sobrescribir y verifica totales."""
+    if instancia.estado() in ("organizada", "terminada"):
+        raise ErrorInstancia("La instancia ya fue organizada o terminada.")
+
     registros = instancia.almacen.listar_fotos()
     mapa_registros = {r.foto_id: r for r in registros}
     total_entrada = len(registros)
@@ -52,8 +79,12 @@ def organizar_salida(instancia: Instancia, resultado: ResultadoComparacion) -> I
             f"Totales de comparación no cuadran: entrada={total_entrada}, asignadas={total_asignadas}"
         )
 
+    copias_path = instancia.datos_dir / "copias.json"
+    _limpiar_copias_previas(instancia, copias_path)
+
     por_carpeta: dict[str, int] = {}
     total_salida = 0
+    registradas: list[str] = []
 
     for nombre_carpeta, foto_ids in asignaciones:
         if not foto_ids:
@@ -68,6 +99,8 @@ def organizar_salida(instancia: Instancia, resultado: ResultadoComparacion) -> I
             origen = instancia.originales / reg.ruta_relativa
             destino = _ruta_sin_colision(dest_dir, origen.name)
             shutil.copy2(origen, destino)
+            registradas.append(str(destino))
+            _guardar_copias(copias_path, registradas)
             copiadas += 1
             total_salida += 1
         por_carpeta[nombre_carpeta] = copiadas
