@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizador de Fotos - Inicio</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/estilo.css') }}">
+</head>
+<body>
+    <main class="contenedor">
+        <h1>Organizador de Fotos</h1>
+        <p class="subtitulo">Organiza tus fotos por persona sin modificar ni duplicar los originales.</p>
+
+        <section class="tarjeta">
+            <h2>Nueva instancia</h2>
+            <label for="originales">Carpeta de fotos originales</label>
+            <input type="text" id="originales" placeholder="/ruta/a/fotos/originales">
+
+            <label for="ruta-instancia">Carpeta de la instancia</label>
+            <input type="text" id="ruta-instancia" placeholder="/ruta/a/nueva/instancia">
+
+            <div class="acciones">
+                <button id="btn-crear" type="button">Crear e iniciar mapeo</button>
+                <button id="btn-abrir" type="button" class="secundario">Reabrir instancia existente</button>
+            </div>
+        </section>
+
+        <section id="aviso-contenido" class="tarjeta aviso oculto">
+            <p id="aviso-texto">La carpeta seleccionada ya tiene contenido.</p>
+            <div class="acciones">
+                <button id="btn-cambiar-ruta" type="button" class="secundario">Cambiar ruta</button>
+                <button id="btn-continuar" type="button">Continuar</button>
+            </div>
+        </section>
+
+        <section id="panel-progreso" class="tarjeta oculto">
+            <h2>Mapeando rostros</h2>
+            <progress id="barra-progreso" value="0" max="100"></progress>
+            <p id="texto-progreso">0 / 0 fotos procesadas</p>
+        </section>
+
+        <p id="mensaje-error" class="error oculto"></p>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/inicio.js') }}"></script>
+</body>
+</html>

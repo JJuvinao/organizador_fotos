@@ -1,0 +1,58 @@
+from web.rutas import crear_app
+
+
+def test_inicio_responde_200():
+    app = crear_app()
+    cliente = app.test_client()
+
+    resp = cliente.get("/")
+    assert resp.status_code == 200
+    assert b"Organizador de Fotos" in resp.data
+
+    css = cliente.get("/static/css/estilo.css")
+    assert css.status_code == 200
+    js = cliente.get("/static/js/inicio.js")
+    assert js.status_code == 200
+
+
+def test_ruta_con_contenido_devuelve_409(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    destino = tmp_path / "inst"
+    destino.mkdir()
+    (destino / "previo.txt").write_text("hola")
+
+    app = crear_app()
+    cliente = app.test_client()
+    resp = cliente.post(
+        "/api/instancia",
+        json={"originales": str(orig), "ruta": str(destino), "continuar": False},
+    )
+    assert resp.status_code == 409
+    assert resp.get_json()["estado"] == "con_contenido"
+
+
+def test_ruta_dentro_de_originales_devuelve_400(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    destino = orig / "sub"
+
+    app = crear_app()
+    cliente = app.test_client()
+    resp = cliente.post(
+        "/api/instancia",
+        json={"originales": str(orig), "ruta": str(destino), "continuar": False},
+    )
+    assert resp.status_code == 400
+    assert resp.get_json()["estado"] == "dentro_de_originales"
+
+
+def test_json_invalido_devuelve_400():
+    app = crear_app()
+    cliente = app.test_client()
+    resp = cliente.post(
+        "/api/instancia",
+        data="{json roto",
+        content_type="application/json",
+    )
+    assert resp.status_code == 400
