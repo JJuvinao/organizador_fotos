@@ -12,6 +12,5 @@ def test_importaciones():
     import organizador.mapeo.huellas
     import organizador.mapeo.mapeador
     import organizador.comparacion
-    import organizador.comparacion.individuales
-    import organizador.comparacion.grupos
+    import organizador.comparacion.personas
     assert organizador is not None

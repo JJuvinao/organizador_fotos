@@ -14,11 +14,10 @@ from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import pdist
 
 import config
-from organizador.comparacion.grupos import comparar
-from organizador.comparacion.individuales import (
+from organizador.comparacion.personas import (
     Persona,
-    agrupar_individuales,
-    separar_individuales_y_grupos,
+    agrupar_rostros,
+    asignar_fotos,
 )
 from organizador.instancia import Instancia
 from organizador.mapeo.huellas import calcular_huella
@@ -73,14 +72,8 @@ def generar_plantilla(
 ) -> tuple[Path, Path]:
     """Genera hoja.html y etiquetas_plantilla.json sin modificar la instancia."""
     registros, huellas = _cargar_datos_instancia(instancia)
-    individuales, grupos = separar_individuales_y_grupos(registros)
-    huellas_ind = {
-        (reg.foto_id, reg.rostros[0].indice): huellas[(reg.foto_id, reg.rostros[0].indice)]
-        for reg in individuales
-        if reg.rostros[0].estado == "mapeado"
-    }
-    personas = agrupar_individuales(huellas_ind)
-    resultado = comparar(personas, grupos, huellas)
+    personas = agrupar_rostros(huellas)
+    resultado = asignar_fotos(personas, registros)
 
     mapa_reg = {r.foto_id: r for r in registros}
     secciones: list[tuple[str, list[str]]] = [
@@ -230,7 +223,7 @@ def evaluar_criterio_grupos(
     grupos: list[FotoRegistro],
     huellas: dict[RostroId, np.ndarray],
     etiquetas: dict[RostroId, str],
-    umbral: float = config.UMBRAL_GRUPO,
+    umbral: float = config.UMBRAL_PERSONA,
 ) -> dict[str, dict[str, int]]:
     """Compara criterio promedio vs rostro más cercano en fotos grupales."""
     etq_persona: dict[int, set[str]] = {}
@@ -348,18 +341,8 @@ def main() -> None:
         dist = calcular_distribuciones_y_auc(huellas, etiquetas)
         print("Distancias y AUC:", json.dumps(dist, indent=2))
 
-        individuales, grupos = separar_individuales_y_grupos(registros)
-        huellas_ind = {
-            (reg.foto_id, reg.rostros[0].indice): huellas[(reg.foto_id, reg.rostros[0].indice)]
-            for reg in individuales
-            if reg.rostros[0].estado == "mapeado"
-        }
-        filas = barrido_umbrales(huellas_ind, etiquetas)
-        print("Barrido de umbrales:")
-        for f in filas:
-            print(f"  {f['metodo']:8s} u={f['umbral']:.2f} -> personas={f['personas_obtenidas']} repartidas={f['repartidas']} mezcladas={f['mezcladas']}")
-
-        personas = agrupar_individuales(huellas_ind)
+        personas = agrupar_rostros(huellas)
+        grupos = [r for r in registros if len(r.rostros) >= 2]
         crit = evaluar_criterio_grupos(personas, grupos, huellas, etiquetas)
         print("Grupos promedio vs mas_cercano:", json.dumps(crit, indent=2))
     elif args.comando == "margen":

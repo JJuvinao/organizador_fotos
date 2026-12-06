@@ -50,8 +50,8 @@ Al pulsar **Terminar instancia** (con confirmación), se borra **únicamente** `
 
 Cada foto de entrada termina en **exactamente una** carpeta:
 
-- `persona_1`, `persona_2`, …: fotos de cada persona identificada (ordenadas de más a menos fotos). **Si una foto grupal coincide con varias personas, va únicamente a la carpeta de la primera persona que coincide**; no se duplica.
-- `grupos_sin_coincidencia`: fotos grupales que no coincidieron con ninguna persona ni con otro grupo.
+- `persona_1`, `persona_2`, …: fotos de cada persona identificada (ordenadas de más a menos fotos). Todos los rostros válidos (individuales y grupales) se agrupan juntos con la regla **"misma foto, personas distintas"** (dos rostros de la misma foto nunca se fusionan). **Si una foto grupal contiene varias personas, se asigna a la persona que aparece en más fotos**; no se duplica.
+- `grupos_sin_coincidencia`: fotos grupales donde ninguna de sus personas aparece en otras fotos.
 - `sin_rostro`: fotos donde no se detectó ningún rostro.
 - `revisar`: fotos individuales cuyo rostro falló el control de calidad/puntos/huella, o fotos grupales sin ningún rostro comparable que haya coincidido.
 - `errores`: archivos que no pudieron abrirse o estaban dañados.

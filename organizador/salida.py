@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import shutil
 
-from organizador.comparacion.grupos import ResultadoComparacion
+from organizador.comparacion.personas import ResultadoComparacion
 from organizador.instancia import ErrorInstancia, Instancia
 
 

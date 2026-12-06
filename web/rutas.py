@@ -9,7 +9,7 @@ from flask import Flask, jsonify, render_template, request, send_file
 from PIL import Image, ImageDraw
 from werkzeug.exceptions import HTTPException
 
-from organizador.comparacion.grupos import comparar_instancia
+from organizador.comparacion.personas import comparar_instancia
 from organizador.exploracion import ErrorExploracion, crear_carpeta, listar_carpeta
 from organizador.instancia import (
     ErrorInstancia,

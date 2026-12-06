@@ -1,5 +1,5 @@
 from organizador.almacen import crear_foto_id
-from organizador.comparacion.grupos import ResultadoComparacion
+from organizador.comparacion.personas import ResultadoComparacion
 from organizador.instancia import Instancia
 from organizador.modelos_datos import FotoRegistro
 from web.rutas import crear_app

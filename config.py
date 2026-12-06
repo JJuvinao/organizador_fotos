@@ -10,8 +10,7 @@ BRILLO_MAX = 235
 NITIDEZ_MIN = 50.0  # Varianza del Laplaciano mínima medida sobre NITIDEZ_LADO x NITIDEZ_LADO; pendiente recalibrar con fotos reales del usuario
 NITIDEZ_LADO = 160
 
-UMBRAL_PERSONA = 0.8  # Provisional; se calibra en T12
-UMBRAL_GRUPO = 0.8  # Provisional; se calibra en T13
+UMBRAL_PERSONA = 1.05  # provisional; medido con 10 fotos de una persona: estable entre 1.05 y 1.30; calibrar en T29
 
 EXTENSIONES_VALIDAS = {
     ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp",

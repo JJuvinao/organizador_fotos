@@ -1,7 +1,7 @@
 import numpy as np
 from PIL import Image
 
-from organizador.comparacion.grupos import comparar_instancia
+from organizador.comparacion.personas import comparar_instancia
 from organizador.instancia import Instancia
 from organizador.mapeo import mapeador
 from organizador.salida import organizar_salida

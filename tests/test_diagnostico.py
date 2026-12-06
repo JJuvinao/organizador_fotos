@@ -9,7 +9,7 @@ from herramientas.diagnostico import (
     generar_plantilla,
 )
 from organizador.almacen import crear_foto_id
-from organizador.comparacion.individuales import Persona
+from organizador.comparacion.personas import Persona
 from organizador.instancia import Instancia
 from organizador.modelos_datos import FotoRegistro, RostroRegistro
 
