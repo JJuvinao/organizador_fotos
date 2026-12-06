@@ -45,3 +45,21 @@ def test_js_no_usa_innerHTML_con_datos():
     for js in js_files:
         contenido = js.read_text(encoding="utf-8")
         assert "innerHTML" not in contenido, f"{js} usa innerHTML"
+
+
+def test_selector_no_usa_innerHTML():
+    selector_js = Path("web/static/js/selector.js").read_text(encoding="utf-8")
+    assert "innerHTML" not in selector_js
+    assert "textContent" in selector_js
+
+
+def test_nombre_de_carpeta_con_html_se_muestra_como_texto(tmp_path):
+    nombre_xss = "<img src=x onerror=alert(1)>"
+    (tmp_path / nombre_xss).mkdir()
+
+    app = crear_app()
+    cliente = app.test_client()
+    resp = cliente.get(f"/api/carpetas?ruta={tmp_path}")
+    assert resp.status_code == 200
+    datos = resp.get_json()
+    assert datos["carpetas"][0]["nombre"] == nombre_xss

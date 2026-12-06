@@ -1,0 +1,128 @@
+.campo-carpeta {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.campo-carpeta input[type="text"] {
+    flex: 1;
+    background: #f9fafb;
+    cursor: default;
+}
+
+.modal-fondo {
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 24, 39, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.modal-fondo.oculto {
+    display: none;
+}
+
+.modal-caja {
+    background: #ffffff;
+    border-radius: 10px;
+    width: min(640px, 94vw);
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    padding: 1.25rem;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.modal-cabecera {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+}
+
+.modal-cabecera h3 {
+    margin: 0;
+}
+
+.selector-barra {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+}
+
+.selector-ruta {
+    flex: 1;
+    font-family: monospace;
+    font-size: 0.9rem;
+    background: #f3f4f6;
+    padding: 0.45rem 0.65rem;
+    border-radius: 6px;
+    word-break: break-all;
+}
+
+.selector-lista {
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    overflow-y: auto;
+    min-height: 220px;
+    max-height: 320px;
+    padding: 0.35rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.selector-item {
+    text-align: left;
+    background: #ffffff;
+    color: #1f2937;
+    border: 1px solid transparent;
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    font-weight: 500;
+}
+
+.selector-item:hover,
+.selector-item:focus {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    outline: none;
+}
+
+.selector-apoyo {
+    font-size: 0.9rem;
+    color: #4b5563;
+    margin: 0.6rem 0;
+}
+
+.selector-nueva {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.selector-nueva.oculto {
+    display: none;
+}
+
+.modal-pie {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 0.5rem;
+}
+
+.modal-pie-derecha {
+    display: flex;
+    gap: 0.5rem;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

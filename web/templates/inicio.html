@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Organizador de Fotos - Inicio</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/estilo.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/selector.css') }}">
 </head>
 <body>
     <main class="contenedor">
@@ -14,13 +15,19 @@
         <section class="tarjeta">
             <h2>Nueva instancia</h2>
             <label for="originales">Carpeta de fotos originales</label>
-            <input type="text" id="originales" placeholder="/ruta/a/fotos/originales">
+            <div class="campo-carpeta">
+                <input type="text" id="originales" readonly placeholder="Ninguna carpeta elegida">
+                <button id="btn-elegir-originales" type="button" class="secundario">Elegir carpeta…</button>
+            </div>
 
             <label for="ruta-instancia">Carpeta de la instancia</label>
-            <input type="text" id="ruta-instancia" placeholder="/ruta/a/nueva/instancia">
+            <div class="campo-carpeta">
+                <input type="text" id="ruta-instancia" readonly placeholder="Ninguna carpeta elegida">
+                <button id="btn-elegir-instancia" type="button" class="secundario">Elegir carpeta…</button>
+            </div>
 
             <div class="acciones">
-                <button id="btn-crear" type="button">Crear e iniciar mapeo</button>
+                <button id="btn-crear" type="button" disabled>Crear e iniciar mapeo</button>
                 <button id="btn-abrir" type="button" class="secundario">Reabrir instancia existente</button>
             </div>
         </section>
@@ -42,6 +49,38 @@
         <p id="mensaje-error" class="error oculto"></p>
     </main>
 
+    <div id="modal-selector" class="modal-fondo oculto" role="dialog" aria-modal="true" aria-labelledby="selector-titulo">
+        <div class="modal-caja">
+            <div class="modal-cabecera">
+                <h3 id="selector-titulo">Elegir carpeta</h3>
+            </div>
+            <div class="selector-barra">
+                <select id="selector-raiz" class="oculto" aria-label="Unidad"></select>
+                <button id="selector-btn-inicio" type="button" class="secundario">Inicio</button>
+                <button id="selector-btn-subir" type="button" class="secundario">Subir un nivel</button>
+                <span id="selector-ruta-actual" class="selector-ruta"></span>
+            </div>
+
+            <div id="selector-lista" class="selector-lista"></div>
+            <p id="selector-apoyo" class="selector-apoyo"></p>
+            <p id="selector-error" class="error oculto"></p>
+
+            <div id="selector-nueva-caja" class="selector-nueva oculto">
+                <input type="text" id="selector-input-nueva" placeholder="Nombre de la nueva carpeta">
+                <button id="selector-btn-crear-nueva" type="button">Crear</button>
+            </div>
+
+            <div class="modal-pie">
+                <button id="selector-btn-nueva" type="button" class="secundario">Nueva carpeta</button>
+                <div class="modal-pie-derecha">
+                    <button id="selector-btn-cancelar" type="button" class="secundario">Cancelar</button>
+                    <button id="selector-btn-seleccionar" type="button">Seleccionar esta carpeta</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/selector.js') }}"></script>
     <script src="{{ url_for('static', filename='js/inicio.js') }}"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@ from flask import Flask, jsonify, render_template, request, send_file
 from PIL import Image, ImageDraw
 
 from organizador.comparacion.grupos import comparar_instancia
+from organizador.exploracion import ErrorExploracion, crear_carpeta, listar_carpeta
 from organizador.instancia import (
     ErrorInstancia,
     Instancia,
@@ -44,6 +45,14 @@ def crear_app() -> Flask:
     }
     app.config["ESTADO_APP"] = estado_app
 
+    @app.before_request
+    def _verificar_host_local():
+        if request.path.startswith("/api/"):
+            host_sin_puerto = request.host.split(":")[0].lower()
+            if host_sin_puerto not in ("127.0.0.1", "localhost"):
+                return jsonify({"error": "Acceso denegado."}), 403
+        return None
+
     @app.get("/")
     def inicio():
         return render_template("inicio.html")
@@ -55,6 +64,31 @@ def crear_app() -> Flask:
     @app.get("/final")
     def final():
         return render_template("final.html")
+
+    @app.get("/api/carpetas")
+    def api_listar_carpetas():
+        ruta = request.args.get("ruta", "")
+        try:
+            return jsonify(listar_carpeta(ruta)), 200
+        except ErrorExploracion as exc:
+            return jsonify({"error": exc.mensaje}), exc.codigo
+
+    @app.post("/api/carpetas/crear")
+    def api_crear_carpeta():
+        datos = request.get_json(silent=True)
+        if not isinstance(datos, dict):
+            return jsonify({"error": "JSON inválido."}), 400
+        ruta_padre = datos.get("ruta_padre")
+        nombre = datos.get("nombre")
+        if not isinstance(ruta_padre, str) or not ruta_padre.strip():
+            return jsonify({"error": "Falta la carpeta padre."}), 400
+        if not isinstance(nombre, str):
+            return jsonify({"error": "Falta el nombre de la carpeta."}), 400
+        try:
+            creada = crear_carpeta(ruta_padre, nombre)
+            return jsonify({"ruta": creada}), 201
+        except ErrorExploracion as exc:
+            return jsonify({"error": exc.mensaje}), exc.codigo
 
     @app.post("/api/instancia")
     def api_crear_instancia():
