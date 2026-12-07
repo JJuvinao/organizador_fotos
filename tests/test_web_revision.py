@@ -187,3 +187,31 @@ def test_resumen_no_cuenta_avisos_como_fallos(tmp_path):
     assert r["bien"] == 1
     assert r["fallidas_individuales"] == 0
     assert r["fallidas_grupales"] == 0
+
+
+def test_revision_muestra_aviso_duplicado(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    Image.new("RGB", (200, 200)).save(orig / "dup.jpg")
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    fid = crear_foto_id("dup.jpg")
+    inst.almacen.guardar_foto(FotoRegistro(
+        foto_id=fid,
+        ruta_relativa="dup.jpg",
+        estado="mapeada",
+        motivo=None,
+        rostros=[
+            RostroRegistro(0, (10, 10, 100, 100), None, "mapeado", None, aviso=None),
+            RostroRegistro(1, (20, 20, 50, 50), None, "mapeado", None, aviso="duplicado"),
+        ],
+    ))
+
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+    datos = cliente.get("/api/revision").get_json()
+    assert [f["ruta_relativa"] for f in datos["bien"]] == ["dup.jpg"]
+    assert datos["bien"][0]["rostros"][1]["aviso"] == "duplicado"
+
+    rev_js = Path("web/static/js/revision.js").read_text(encoding="utf-8")
+    assert "duplicado" in rev_js

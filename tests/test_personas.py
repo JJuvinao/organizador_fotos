@@ -195,3 +195,33 @@ def test_rendimiento_2000_rostros():
     duracion = time.perf_counter() - t0
     assert len(personas) > 0
     assert duracion < 60.0
+
+
+def test_duplicado_en_misma_foto_no_bloquea_fusion(tmp_path):
+    from organizador.instancia import Instancia
+
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    # Simula IMG-20241016-WA0025: dos cajas solapadas de la misma cara (persona A) + otra foto de A
+    reg_grp = FotoRegistro(
+        foto_id="wa0025",
+        ruta_relativa="IMG-20241016-WA0025.jpg",
+        estado="mapeada",
+        motivo=None,
+        rostros=[
+            RostroRegistro(0, (100, 100, 100, 100), None, "mapeado", None, aviso=None),
+            RostroRegistro(1, (110, 110, 55, 55), None, "mapeado", None, aviso="duplicado"),
+        ],
+    )
+    reg_otra = _reg_mapeada("otra_a", 1)
+    inst.almacen.guardar_foto(reg_grp)
+    inst.almacen.guardar_foto(reg_otra)
+    inst.almacen.guardar_huella(("wa0025", 0), _vec_orto(0, 0.0))
+    inst.almacen.guardar_huella(("wa0025", 1), _vec_orto(0, 0.2))
+    inst.almacen.guardar_huella(("otra_a", 0), _vec_orto(0, 0.05))
+
+    res = comparar_instancia(inst)
+    assert len(res.por_persona) == 1
+    assert sorted(res.por_persona[1]) == ["otra_a", "wa0025"]

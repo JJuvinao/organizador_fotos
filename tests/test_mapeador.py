@@ -302,3 +302,27 @@ def test_huella_usa_margen_huella_separado_de_miniatura(tmp_path, monkeypatch):
     assert tamanos_huella == [(80, 80)]
     with Image.open(inst.almacen.ruta_miniatura((reg.foto_id, 0))) as min_img:
         assert min_img.size == (120, 120)
+
+
+def test_mapear_foto_marca_duplicado_menor(tmp_path, monkeypatch):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    _crear_foto(orig / "dup.jpg", tamano=(400, 400))
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    monkeypatch.setattr(
+        mapeador,
+        "detectar_rostros",
+        lambda img: [(100, 100, 100, 100), (110, 110, 50, 50)],
+    )
+    monkeypatch.setattr(mapeador, "evaluar_calidad", lambda rec: None)
+    monkeypatch.setattr(mapeador, "detectar_puntos", lambda img, caja: [(10.0, 10.0)])
+    monkeypatch.setattr(
+        mapeador, "calcular_huella", lambda rec: np.ones((512,), dtype=np.float32)
+    )
+
+    reg = mapeador.mapear_foto(orig / "dup.jpg", "dup.jpg", inst.almacen)
+    assert reg.estado == "mapeada"
+    assert reg.rostros[0].aviso is None
+    assert reg.rostros[1].estado == "mapeado"
+    assert reg.rostros[1].aviso == "duplicado"

@@ -164,12 +164,12 @@ def asignar_fotos(
 
 
 def comparar_instancia(instancia: Instancia) -> ResultadoComparacion:
-    """Ejecuta el agrupamiento y asignación sobre los datos mapeados de la instancia."""
+    """Ejecuta el agrupamiento y asignación sobre los datos mapeados, excluyendo duplicados."""
     registros = instancia.almacen.listar_fotos()
     huellas: dict[RostroId, np.ndarray] = {}
     for reg in registros:
         for r in reg.rostros:
-            if r.estado == "mapeado":
+            if r.estado == "mapeado" and r.aviso != "duplicado":
                 rid = (reg.foto_id, r.indice)
                 huellas[rid] = instancia.almacen.cargar_huella(rid)
 

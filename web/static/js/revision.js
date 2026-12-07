@@ -67,6 +67,11 @@
                 span.className = "aviso-rostro";
                 span.textContent = "sin puntos";
                 item.appendChild(span);
+            } else if (rostro.aviso === "duplicado") {
+                const span = document.createElement("span");
+                span.className = "aviso-rostro";
+                span.textContent = "duplicado (excluido)";
+                item.appendChild(span);
             }
 
             contMiniaturas.appendChild(item);
