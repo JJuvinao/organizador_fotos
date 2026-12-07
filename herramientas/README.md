@@ -33,3 +33,11 @@ python herramientas/diagnostico.py margen /ruta/a/tu/instancia ./diagnostico_sal
 ```
 
 Recalcula las huellas desde los originales con márgenes `0`, `0.1` y `0.25` y muestra el AUC y las personas repartidas/mezcladas para cada margen.
+
+## 4. Comparar variantes de huella y reglas
+
+```bash
+python herramientas/diagnostico.py variantes /ruta/a/tu/instancia ./diagnostico_salida/etiquetas.json
+```
+
+Evalúa 7 variantes de huella (`margen_0.0`, `margen_0.05`, `margen_0.10`, `volteo`, `alineacion_ojos`, `mtcnn`, `casia_webface`) combinadas con la regla de la misma foto y el filtro de duplicados (`IoMin >= 0.35`, `dist < 1.0`), guardando el informe en `diagnostico_salida/`.
