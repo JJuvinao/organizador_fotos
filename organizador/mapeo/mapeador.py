@@ -5,6 +5,7 @@ from typing import Callable
 
 import numpy as np
 
+import config
 from organizador.almacen import Almacen, crear_foto_id
 from organizador.instancia import Instancia
 from organizador.mapeo.calidad import evaluar_calidad
@@ -61,7 +62,9 @@ def mapear_foto(ruta: Path, ruta_relativa: str, almacen: Almacen) -> FotoRegistr
                     aviso = "sin_puntos"
 
                 try:
-                    huella = calcular_huella(recorte_np)
+                    caja_huella = ampliar_caja(caja, imagen.size, margen=config.MARGEN_HUELLA)
+                    recorte_huella = np.asarray(recortar_rostro(imagen, caja_huella))
+                    huella = calcular_huella(recorte_huella)
                 except Exception:
                     huella = None
                     motivo = "sin_huella"

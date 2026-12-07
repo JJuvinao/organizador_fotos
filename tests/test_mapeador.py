@@ -279,3 +279,26 @@ def test_calidad_sigue_bloqueando(tmp_path, monkeypatch):
     assert reg.estado == "con_fallos"
     assert reg.rostros[0].estado == "fallido"
     assert reg.rostros[0].motivo == "borroso"
+
+
+def test_huella_usa_margen_huella_separado_de_miniatura(tmp_path, monkeypatch):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    _crear_foto(orig / "a.jpg", tamano=(400, 400))
+    inst = Instancia.crear(orig, tmp_path / "inst")
+
+    tamanos_huella = []
+    monkeypatch.setattr(mapeador, "detectar_rostros", lambda img: [(100, 100, 80, 80)])
+    monkeypatch.setattr(mapeador, "evaluar_calidad", lambda rec: None)
+    monkeypatch.setattr(mapeador, "detectar_puntos", lambda img, caja: [(10.0, 10.0)])
+
+    def fake_huella(rec):
+        tamanos_huella.append(rec.shape[:2])
+        return np.zeros((512,), dtype=np.float32)
+
+    monkeypatch.setattr(mapeador, "calcular_huella", fake_huella)
+
+    reg = mapeador.mapear_foto(orig / "a.jpg", "a.jpg", inst.almacen)
+    assert tamanos_huella == [(80, 80)]
+    with Image.open(inst.almacen.ruta_miniatura((reg.foto_id, 0))) as min_img:
+        assert min_img.size == (120, 120)
