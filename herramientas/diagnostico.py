@@ -1,6 +1,7 @@
 """Herramienta de diagnóstico de solo lectura para validar y calibrar la comparación."""
 
 import argparse
+import base64
 from html import escape
 import json
 from pathlib import Path
@@ -97,10 +98,14 @@ def generar_plantilla(
                 ident = f"{reg.ruta_relativa}/{r.indice}"
                 plantilla[ident] = None
                 ruta_min = instancia.almacen.ruta_miniatura((reg.foto_id, r.indice))
-                src_min = escape(str(ruta_min.resolve()), quote=True)
+                if ruta_min.is_file():
+                    b64 = base64.b64encode(ruta_min.read_bytes()).decode("ascii")
+                    src_min = f"data:image/jpeg;base64,{b64}"
+                else:
+                    src_min = ""
                 ident_esc = escape(ident, quote=True)
                 tarjetas.append(
-                    f'<div class="rostro"><img src="file://{src_min}" alt="{ident_esc}">'
+                    f'<div class="rostro"><img src="{src_min}" alt="{ident_esc}">'
                     f'<span>{ident_esc}</span></div>'
                 )
         if tarjetas:
