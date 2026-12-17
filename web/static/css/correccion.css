@@ -1,0 +1,168 @@
+.contenedor-ancho {
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+.cabecera-corr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.pestanas {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.pestana {
+    background: #e5e7eb;
+    color: #1f2937;
+}
+
+.pestana.activa {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.barra-seleccion {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.acciones-inline {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.carpeta-bloque {
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 0.75rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.carpeta-titulo {
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.rejilla-rostros {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.tarjeta-rostro {
+    border: 2px solid #e5e7eb;
+    border-radius: 6px;
+    padding: 0.4rem;
+    width: 112px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.tarjeta-rostro.seleccionada {
+    border-color: #2563eb;
+    background: #eff6ff;
+}
+
+.tarjeta-rostro img {
+    width: 88px;
+    height: 88px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.etiqueta-parecido {
+    font-size: 0.75rem;
+    color: #4b5563;
+}
+
+.enlace-ver {
+    font-size: 0.8rem;
+    color: #2563eb;
+}
+
+.rejilla-propuestas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+}
+
+.tarjeta-ayuda {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.candidatas-lista {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.btn-candidata {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    background: #f3f4f6;
+    color: #1f2937;
+    padding: 0.4rem 0.6rem;
+}
+
+.btn-candidata img {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.tarjeta-par {
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 0.75rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.lado-a-lado {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 0.75rem 0;
+}
+
+.muestras-par {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.muestras-par img {
+    width: 72px;
+    height: 72px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.juntar-manual {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    align-items: center;
+}

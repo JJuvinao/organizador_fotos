@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizador de Fotos - Revisión y corrección</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/estilo.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/correccion.css') }}">
+</head>
+<body>
+    <main class="contenedor-ancho">
+        <header class="cabecera-corr">
+            <div>
+                <h1>Revisión y corrección manual</h1>
+                <p id="estado-corr" class="subtitulo">Cargando...</p>
+            </div>
+            <div class="acciones">
+                <button id="btn-deshacer" type="button" class="secundario" disabled>Deshacer</button>
+                <a href="/final" class="boton secundario">Volver al informe</a>
+            </div>
+        </header>
+
+        <nav class="pestanas" role="tablist">
+            <button id="tab-mezclas" type="button" class="pestana activa" role="tab" aria-selected="true">
+                Mezclas (<span id="conteo-mezclas">0</span>)
+            </button>
+            <button id="tab-pares" type="button" class="pestana" role="tab" aria-selected="false">
+                Misma persona en dos carpetas (<span id="conteo-pares">0</span>)
+            </button>
+        </nav>
+
+        <p id="aviso-corr" class="aviso tarjeta oculto"></p>
+        <p id="error-corr" class="error oculto"></p>
+
+        <section id="vista-mezclas">
+            <div id="barra-seleccion" class="tarjeta barra-seleccion">
+                <span id="texto-seleccion">0 fotos seleccionadas</span>
+                <div class="acciones-inline">
+                    <button id="btn-limpiar-sel" type="button" class="secundario" disabled>Limpiar</button>
+                    <button id="btn-mover-por-organizar" type="button" disabled>Mover a por_organizar</button>
+                </div>
+            </div>
+
+            <div id="confirmacion-grupal" class="tarjeta aviso oculto">
+                <p id="texto-confirmacion-grupal"></p>
+                <div class="acciones">
+                    <button id="btn-cancelar-grupal" type="button" class="secundario">Cancelar</button>
+                    <button id="btn-confirmar-grupal" type="button">Confirmar movimiento</button>
+                </div>
+            </div>
+
+            <section id="seccion-organizar" class="tarjeta oculto">
+                <h2>Organizar fotos pendientes (<span id="conteo-pendientes">0</span>)</h2>
+
+                <div id="bloque-seguras" class="oculto">
+                    <h3>Coincidencias seguras</h3>
+                    <div id="lista-seguras" class="rejilla-propuestas"></div>
+                    <div class="acciones">
+                        <button id="btn-aceptar-seguras" type="button">Aceptar marcadas</button>
+                    </div>
+                </div>
+
+                <div id="bloque-ayuda" class="oculto">
+                    <h3>Necesito tu ayuda</h3>
+                    <div id="lista-ayuda" class="lista-ayuda"></div>
+                </div>
+            </section>
+
+            <div id="lista-carpetas-corr"></div>
+        </section>
+
+        <section id="vista-pares" class="oculto">
+            <div id="lista-pares"></div>
+
+            <section class="tarjeta">
+                <h2>Juntar dos carpetas a mano</h2>
+                <div class="juntar-manual">
+                    <select id="select-carpeta-a" aria-label="Primera carpeta"></select>
+                    <select id="select-carpeta-b" aria-label="Segunda carpeta"></select>
+                    <button id="btn-juntar-manual" type="button">Juntar carpetas</button>
+                </div>
+                <div id="confirmacion-juntar" class="aviso oculto">
+                    <p id="texto-confirmacion-juntar"></p>
+                    <div class="acciones">
+                        <button id="btn-cancelar-juntar" type="button" class="secundario">Cancelar</button>
+                        <button id="btn-confirmar-juntar" type="button">Confirmar unión</button>
+                    </div>
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/correccion.js') }}"></script>
+</body>
+</html>

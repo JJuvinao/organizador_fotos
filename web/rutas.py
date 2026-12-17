@@ -103,6 +103,10 @@ def crear_app() -> Flask:
     def final():
         return render_template("final.html")
 
+    @app.get("/correccion")
+    def correccion():
+        return render_template("correccion.html")
+
     @app.get("/api/carpetas")
     def api_listar_carpetas():
         ruta = request.args.get("ruta", "")
