@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 
 from organizador.comparacion.personas import ResultadoComparacion
+from organizador.correccion.estado import EstadoCorreccion, Ubicacion, guardar as guardar_ubicaciones
 from organizador.instancia import ErrorInstancia, Instancia
 
 
@@ -85,6 +86,7 @@ def organizar_salida(instancia: Instancia, resultado: ResultadoComparacion) -> I
     por_carpeta: dict[str, int] = {}
     total_salida = 0
     registradas: list[str] = []
+    ubicaciones: dict[str, Ubicacion] = {}
 
     try:
         for nombre_carpeta, foto_ids in asignaciones:
@@ -101,6 +103,13 @@ def organizar_salida(instancia: Instancia, resultado: ResultadoComparacion) -> I
                 destino = _ruta_sin_colision(dest_dir, origen.name)
                 shutil.copy2(origen, destino)
                 registradas.append(str(destino))
+                ubicaciones[fid] = Ubicacion(
+                    foto_id=fid,
+                    carpeta=nombre_carpeta,
+                    archivo=destino.name,
+                    rostro=resultado.rostro_por_foto.get(fid),
+                    origen=None,
+                )
                 copiadas += 1
                 total_salida += 1
                 if total_salida % 50 == 0:
@@ -114,6 +123,18 @@ def organizar_salida(instancia: Instancia, resultado: ResultadoComparacion) -> I
         raise RuntimeError(
             f"Totales no cuadran tras copiar: entrada={total_entrada}, salida={total_salida}"
         )
+
+    siguiente_persona = max(resultado.por_persona.keys(), default=0) + 1
+    guardar_ubicaciones(
+        instancia.datos_dir,
+        EstadoCorreccion(
+            version=0,
+            siguiente_persona=siguiente_persona,
+            ubicaciones=ubicaciones,
+            distintas=[],
+            historial=[],
+        ),
+    )
 
     instancia.establecer_estado("organizada")
     informe = Informe(

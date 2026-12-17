@@ -1,6 +1,6 @@
 """Agrupamiento conjunto de todos los rostros y asignación por frecuencia."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import numpy as np
 from scipy.spatial.distance import pdist, squareform
 
@@ -23,6 +23,7 @@ class ResultadoComparacion:
     sin_rostro: list[str]
     revisar: list[str]
     errores: list[str]
+    rostro_por_foto: dict[str, int] = field(default_factory=dict)
 
 
 def agrupar_rostros(
@@ -120,6 +121,7 @@ def asignar_fotos(
     }
 
     asignadas_por_persona: dict[int, list[str]] = {}
+    rostro_por_foto: dict[str, int] = {}
     grupos_sin_coincidencia: list[str] = []
     sin_rostro: list[str] = []
     revisar: list[str] = []
@@ -139,10 +141,12 @@ def asignar_fotos(
             continue
 
         elegida = min(candidatas, key=lambda p: clave_persona[p.id])
+        rostro_elegido = min(idx for fid_r, idx in elegida.rostros if fid_r == reg.foto_id)
         if len(reg.rostros) >= 2 and len(elegida.fotos) == 1:
             grupos_sin_coincidencia.append(reg.foto_id)
         else:
             asignadas_por_persona.setdefault(elegida.id, []).append(reg.foto_id)
+            rostro_por_foto[reg.foto_id] = rostro_elegido
 
     # Numerar persona_N de más fotos asignadas a menos
     grupos_ordenados = sorted(
@@ -160,6 +164,7 @@ def asignar_fotos(
         sin_rostro=sorted(sin_rostro),
         revisar=sorted(revisar),
         errores=sorted(errores),
+        rostro_por_foto=rostro_por_foto,
     )
 
 
