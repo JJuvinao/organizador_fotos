@@ -15,6 +15,13 @@ NITIDEZ_LADO = 160
 
 UMBRAL_PERSONA = 1.10  # Calibrado en T31 con MARGEN_HUELLA=0.0 y duplicados (prueba2: 0 rep, 0 mez, recall=1.0; 50fotos: 0 err, 0 mez, recall=0.990)
 
+# Corrección manual (valores provisionales hasta calibrar)
+UMBRAL_SEGURA = 0.90
+MARGEN_SEGURA = 0.10
+UMBRAL_UNION = 1.25
+UMBRAL_POCO_PARECIDO = 1.10
+MAX_CANDIDATAS = 5
+
 EXTENSIONES_VALIDAS = {
     ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp",
     ".tiff", ".tif", ".avif", ".heic", ".heif",
