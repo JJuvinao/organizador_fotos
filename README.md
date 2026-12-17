@@ -56,6 +56,21 @@ Cada foto de entrada termina en **exactamente una** carpeta:
 - `revisar`: fotos individuales cuyo rostro falló el control de calidad/puntos/huella, o fotos grupales sin ningún rostro comparable que haya coincidido.
 - `errores`: archivos que no pudieron abrirse o estaban dañados.
 
+## Revisar y corregir
+
+Tras organizar, puedes pulsar **Revisar** en la pantalla final para abrir `/correccion` y corregir errores sin abrir el explorador de archivos:
+
+- **Mezclas:** muestra las carpetas ordenando primero los rostros menos parecidos al resto (`Muy parecido`, `Parecido`, `Poco parecido`). Puedes seleccionar fotos mal ubicadas y moverlas a `por_organizar`, y luego reubicarlas con sugerencias de hasta 5 candidatas (o crear una `persona_N` nueva).
+- **Misma persona en dos carpetas:** sugiere pares de carpetas que podrían ser la misma persona (o permite juntar dos carpetas a mano).
+- **Deshacer:** revierte la última operación realizada en la revisión.
+
+Valores provisionales de corrección en `config.py` (calibrables):
+- `UMBRAL_SEGURA = 0.90`
+- `MARGEN_SEGURA = 0.10`
+- `UMBRAL_UNION = 1.25`
+- `UMBRAL_POCO_PARECIDO = 1.10`
+- `MAX_CANDIDATAS = 5`
+
 ## Pruebas
 
 ```bash

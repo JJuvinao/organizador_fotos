@@ -9,11 +9,13 @@
     const btnConfirmar = document.getElementById("btn-confirmar-terminar");
     const mensajeFinal = document.getElementById("mensaje-final");
     const btnNuevaInstancia = document.getElementById("btn-nueva-instancia");
+    const btnRevisar = document.getElementById("btn-revisar");
     const mensajeError = document.getElementById("mensaje-error");
 
     let bytesALiberar = 0;
     let rutaFotos = "";
     let datosPresentes = true;
+    let porOrganizar = 0;
 
     function formatearTamano(bytes) {
         if (bytes < 1024) {
@@ -70,10 +72,14 @@
         bytesALiberar = datos.espacio_datos_bytes || 0;
         rutaFotos = datos.ruta_fotos || "";
         datosPresentes = Boolean(datos.datos_presentes);
+        porOrganizar = datos.por_organizar || 0;
 
         if (datos.estado === "terminada") {
             espacioDatos.textContent = "Archivos temporales eliminados.";
             btnPedirTerminar.disabled = true;
+            if (btnRevisar) {
+                btnRevisar.classList.add("oculto");
+            }
             mensajeFinal.textContent = `Instancia terminada. Los archivos temporales fueron eliminados. Tus fotos organizadas están en ${rutaFotos}.`;
             mensajeFinal.classList.remove("oculto");
             btnNuevaInstancia.classList.remove("oculto");
@@ -86,9 +92,14 @@
     }
 
     btnPedirTerminar.addEventListener("click", () => {
-        textoConfirmacion.textContent = datosPresentes
+        const base = datosPresentes
             ? `Se borrará únicamente la carpeta _datos/ y se liberarán ${formatearTamano(bytesALiberar)}. Las fotos organizadas y originales no se tocarán.`
             : "Los archivos temporales ya no existen. Se marcará la instancia como terminada sin tocar tus fotos.";
+        const extraRevision = "Después de terminar no podrás usar la revisión.";
+        const extraPendientes = porOrganizar > 0
+            ? `Te quedan ${porOrganizar} fotos en por_organizar.`
+            : "";
+        textoConfirmacion.textContent = [base, extraRevision, extraPendientes].filter(Boolean).join(" ");
         confirmacion.classList.remove("oculto");
     });
 
@@ -108,6 +119,9 @@
         }
         confirmacion.classList.add("oculto");
         btnPedirTerminar.disabled = true;
+        if (btnRevisar) {
+            btnRevisar.classList.add("oculto");
+        }
         mensajeFinal.textContent = `Instancia terminada. Los archivos temporales fueron eliminados. Tus fotos organizadas están en ${rutaFotos}.`;
         mensajeFinal.classList.remove("oculto");
         btnNuevaInstancia.classList.remove("oculto");

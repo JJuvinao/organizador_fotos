@@ -451,11 +451,18 @@ def crear_app() -> Flask:
             bytes_datos = sum(
                 p.stat().st_size for p in inst.datos_dir.rglob("*") if p.is_file()
             )
+        por_org_dir = inst.fotos_dir / "por_organizar"
+        por_organizar = (
+            sum(1 for p in por_org_dir.iterdir() if p.is_file())
+            if por_org_dir.is_dir()
+            else 0
+        )
         return jsonify({
             "estado": inst.estado(),
             "informe": inst.leer_informe(),
             "espacio_datos_bytes": bytes_datos,
             "datos_presentes": inst.datos_disponibles(),
+            "por_organizar": por_organizar,
             "ruta_fotos": str(inst.fotos_dir),
         }), 200
 
