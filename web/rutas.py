@@ -23,6 +23,7 @@ from organizador.mapeo.mapeador import mapear_instancia
 from organizador.mapeo.modelos import ErrorModelo, precargar_modelos
 from organizador.mapeo.puntos import dibujar_puntos
 from organizador.salida import organizar_salida
+from web.rutas_correccion import registrar as registrar_rutas_correccion
 
 _FOTO_ID_RE = re.compile(r"^[0-9a-f]{40}$")
 
@@ -43,7 +44,7 @@ def crear_app() -> Flask:
             "error": None,
             "en_curso": False,
         },
-        "lock": threading.Lock(),
+        "lock": threading.RLock(),
     }
     app.config["ESTADO_APP"] = estado_app
 
@@ -469,5 +470,7 @@ def crear_app() -> Flask:
 
         inst.terminar(confirmado=True)
         return jsonify({"estado": inst.estado()}), 200
+
+    registrar_rutas_correccion(app)
 
     return app
