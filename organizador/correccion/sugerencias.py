@@ -82,3 +82,86 @@ def proponer(inst: Instancia, estado: EstadoCorreccion) -> list[Propuesta]:
         )
 
     return propuestas
+
+
+def ordenar_por_sospecha(
+    inst: Instancia,
+    estado: EstadoCorreccion,
+    carpeta: str,
+) -> list[tuple[str, float | None]]:
+    """Ordena las fotos de `carpeta` de mayor a menor distancia promedio al resto."""
+    en_carpeta = sorted(
+        (u for u in estado.ubicaciones.values() if u.carpeta == carpeta),
+        key=lambda u: u.foto_id,
+    )
+    if not en_carpeta:
+        return []
+
+    vectores: dict[str, np.ndarray] = {}
+    for u in en_carpeta:
+        vec = _cargar_huella_segura(inst, u.foto_id, u.rostro)
+        if vec is not None:
+            vectores[u.foto_id] = vec
+
+    resultado: list[tuple[str, float | None]] = []
+    for u in en_carpeta:
+        vec = vectores.get(u.foto_id)
+        otros = [v for fid_o, v in vectores.items() if fid_o != u.foto_id]
+        if vec is None or not otros:
+            resultado.append((u.foto_id, None))
+        else:
+            dist = float(np.mean([float(np.linalg.norm(vec - o)) for o in otros]))
+            resultado.append((u.foto_id, dist))
+
+    resultado.sort(key=lambda item: (item[1] is None, -(item[1] or 0.0), item[0]))
+    return resultado
+
+
+@dataclass
+class ParSugerido:
+    a: str
+    b: str
+    distancia: float
+
+
+def pares_para_juntar(
+    inst: Instancia,
+    estado: EstadoCorreccion,
+) -> list[ParSugerido]:
+    """Sugiere pares de carpetas persona_N que podrían ser la misma persona."""
+    por_carpeta: dict[str, list[tuple[str, np.ndarray]]] = {}
+    for u in estado.ubicaciones.values():
+        if not u.carpeta.startswith("persona_"):
+            continue
+        vec = _cargar_huella_segura(inst, u.foto_id, u.rostro)
+        if vec is not None:
+            por_carpeta.setdefault(u.carpeta, []).append((u.foto_id, vec))
+
+    descartadas = {tuple(sorted(par)) for par in estado.distintas}
+    carpetas = sorted(por_carpeta.keys())
+    pares: list[ParSugerido] = []
+
+    for i in range(len(carpetas)):
+        ca = carpetas[i]
+        items_a = por_carpeta[ca]
+        fotos_a = {fid for fid, _ in items_a}
+        for j in range(i + 1, len(carpetas)):
+            cb = carpetas[j]
+            if tuple(sorted((ca, cb))) in descartadas:
+                continue
+            items_b = por_carpeta[cb]
+            fotos_b = {fid for fid, _ in items_b}
+            if fotos_a & fotos_b:
+                continue
+
+            dists = [
+                float(np.linalg.norm(va - vb))
+                for _, va in items_a
+                for _, vb in items_b
+            ]
+            dist_prom = float(np.mean(dists))
+            if dist_prom < config.UMBRAL_UNION:
+                pares.append(ParSugerido(a=ca, b=cb, distancia=dist_prom))
+
+    pares.sort(key=lambda p: (p.distancia, p.a, p.b))
+    return pares
