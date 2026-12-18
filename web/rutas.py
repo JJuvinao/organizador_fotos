@@ -347,6 +347,9 @@ def crear_app() -> Flask:
         if inst.datos_dir.resolve() not in ruta_min.parents or not ruta_min.is_file():
             return jsonify({"error": "Miniatura no encontrada."}), 404
 
+        if request.args.get("puntos") == "0":
+            return send_file(ruta_min, mimetype="image/jpeg")
+
         with Image.open(ruta_min) as img:
             con_puntos = dibujar_puntos(img, reg.rostros[indice].puntos)
             buf = BytesIO()

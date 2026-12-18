@@ -215,3 +215,66 @@ def test_revision_muestra_aviso_duplicado(tmp_path):
 
     rev_js = Path("web/static/js/revision.js").read_text(encoding="utf-8")
     assert "duplicado" in rev_js
+
+
+def _preparar_miniatura_con_puntos(tmp_path):
+    orig = tmp_path / "orig"
+    orig.mkdir()
+    Image.new("RGB", (200, 200), color=(100, 120, 140)).save(orig / "p.jpg")
+    inst = Instancia.crear(orig, tmp_path / "inst")
+    fid = crear_foto_id("p.jpg")
+    inst.almacen.guardar_foto(FotoRegistro(
+        foto_id=fid,
+        ruta_relativa="p.jpg",
+        estado="mapeada",
+        motivo=None,
+        rostros=[RostroRegistro(0, (10, 10, 80, 80), [(20.0, 20.0), (50.0, 50.0)], "mapeado", None)],
+    ))
+    ruta_min = inst.almacen.guardar_miniatura((fid, 0), Image.new("RGB", (80, 80), color=(50, 60, 70)))
+    return inst, fid, ruta_min
+
+
+def test_miniatura_puntos_0_devuelve_recorte_sin_dibujar(tmp_path):
+    from io import BytesIO
+    import numpy as np
+
+    inst, fid, ruta_min = _preparar_miniatura_con_puntos(tmp_path)
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    resp = cliente.get(f"/api/miniatura/{fid}/0?puntos=0")
+    assert resp.status_code == 200
+    assert resp.data == ruta_min.read_bytes()
+    with Image.open(BytesIO(resp.data)) as img_resp, Image.open(ruta_min) as img_orig:
+        assert np.array_equal(np.asarray(img_resp), np.asarray(img_orig))
+
+
+def test_miniatura_sin_parametro_dibuja_puntos(tmp_path):
+    from io import BytesIO
+    import numpy as np
+
+    inst, fid, ruta_min = _preparar_miniatura_con_puntos(tmp_path)
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    resp = cliente.get(f"/api/miniatura/{fid}/0")
+    assert resp.status_code == 200
+    with Image.open(BytesIO(resp.data)) as img_resp, Image.open(ruta_min) as img_orig:
+        assert not np.array_equal(np.asarray(img_resp), np.asarray(img_orig))
+
+
+def test_miniatura_puntos_valor_raro_dibuja(tmp_path):
+    from io import BytesIO
+    import numpy as np
+
+    inst, fid, ruta_min = _preparar_miniatura_con_puntos(tmp_path)
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    resp = cliente.get(f"/api/miniatura/{fid}/0?puntos=abc")
+    assert resp.status_code == 200
+    with Image.open(BytesIO(resp.data)) as img_resp, Image.open(ruta_min) as img_orig:
+        assert not np.array_equal(np.asarray(img_resp), np.asarray(img_orig))

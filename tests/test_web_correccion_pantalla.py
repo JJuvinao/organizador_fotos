@@ -26,3 +26,19 @@ def test_no_hay_porcentajes_de_parecido():
     assert "%" not in js
     assert "innerHTML" not in js
     assert ".json()" not in js
+
+
+def test_correccion_html_y_js_contienen_mejoras_t39():
+    app = crear_app()
+    cliente = app.test_client()
+    html = cliente.get("/correccion").get_data(as_text=True)
+    assert 'id="modal-foto"' in html
+    assert 'id="filtro-carpeta-pares"' in html
+    assert 'id="chk-puntos"' in html
+
+    js = Path("web/static/js/correccion.js").read_text(encoding="utf-8")
+    assert "target=\"_blank\"" not in js
+    assert "_blank" not in js
+    assert "urlMiniatura" in js
+    assert "abrirFoto" in js
+    assert "claseNivel" in js

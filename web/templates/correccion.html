@@ -15,6 +15,10 @@
                 <p id="estado-corr" class="subtitulo">Cargando...</p>
             </div>
             <div class="acciones">
+                <label class="interruptor-puntos">
+                    <input type="checkbox" id="chk-puntos">
+                    Ver puntos faciales
+                </label>
                 <button id="btn-deshacer" type="button" class="secundario" disabled>Deshacer</button>
                 <a href="/final" class="boton secundario">Volver al informe</a>
             </div>
@@ -70,6 +74,13 @@
         </section>
 
         <section id="vista-pares" class="oculto">
+            <div class="tarjeta filtro-pares-barra">
+                <label for="filtro-carpeta-pares">Filtrar por carpeta:</label>
+                <select id="filtro-carpeta-pares" aria-label="Filtrar por carpeta">
+                    <option value="">Todas las carpetas</option>
+                </select>
+                <span id="texto-filtro-pares" class="subtitulo"></span>
+            </div>
             <div id="lista-pares"></div>
 
             <section class="tarjeta">
@@ -89,6 +100,15 @@
             </section>
         </section>
     </main>
+
+    <dialog id="modal-foto" class="modal-foto" aria-labelledby="modal-foto-titulo">
+        <div class="modal-foto-cabecera">
+            <p id="modal-foto-titulo" class="nombre-foto"></p>
+            <button id="btn-cerrar-modal-foto" type="button" class="secundario">Cerrar</button>
+        </div>
+        <p id="modal-foto-estado" class="oculto"></p>
+        <img id="modal-foto-img" alt="Foto completa">
+    </dialog>
 
     <script src="{{ url_for('static', filename='js/api.js') }}"></script>
     <script src="{{ url_for('static', filename='js/correccion.js') }}"></script>
