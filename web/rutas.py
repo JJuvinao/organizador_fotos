@@ -293,6 +293,7 @@ def crear_app() -> Flask:
     def _vista_foto(reg) -> dict:
         return {
             "foto_id": reg.foto_id,
+            "nombre": Path(reg.ruta_relativa).name,
             "ruta_relativa": reg.ruta_relativa,
             "estado": reg.estado,
             "motivo": reg.motivo,
@@ -343,6 +344,7 @@ def crear_app() -> Flask:
             "fallidas_grupales": len(fallidas_grupales),
             "fallidas_individuales": len(fallidas_individuales),
             "sin_rostro_o_error": len(sin_rostro_o_error),
+            "rostros": sum(len(reg.rostros) for reg in registros),
         }
         return jsonify({
             "resumen": resumen,

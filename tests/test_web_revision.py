@@ -278,3 +278,30 @@ def test_miniatura_puntos_valor_raro_dibuja(tmp_path):
     assert resp.status_code == 200
     with Image.open(BytesIO(resp.data)) as img_resp, Image.open(ruta_min) as img_orig:
         assert not np.array_equal(np.asarray(img_resp), np.asarray(img_orig))
+
+
+def test_revision_incluye_nombre_y_total_de_rostros(tmp_path):
+    inst = _preparar_instancia(tmp_path)
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    datos = cliente.get("/api/revision").get_json()
+    assert datos["resumen"]["rostros"] == 4  # ok(1) + grupo(2) + sola_mal(1) + paisaje(0)
+    assert datos["bien"][0]["nombre"] == "ok.jpg"
+    assert datos["fallidas_grupales"][0]["nombre"] == "grupo.jpg"
+    assert datos["fallidas_individuales"][0]["nombre"] == "sola_mal.jpg"
+    assert datos["sin_rostro_o_error"][0]["nombre"] == "paisaje.jpg"
+
+
+def test_revision_html_tiene_interruptor_de_puntos():
+    app = crear_app()
+    cliente = app.test_client()
+    resp = cliente.get("/revision")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert 'id="chk-puntos-rev"' in html
+    assert "Ver puntos faciales" in html
+    assert "Fotos detectadas bien" in html
+    assert "Rostros encontrados" in html
+    assert "checked" in html

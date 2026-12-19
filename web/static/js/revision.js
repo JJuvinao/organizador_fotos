@@ -1,4 +1,5 @@
 (function () {
+    const CLAVE_PUNTOS = "rev_ver_puntos";
     const MOTIVOS = {
         muy_pequeno: "Rostro muy pequeño",
         borroso: "Borroso",
@@ -8,10 +9,44 @@
         sin_huella: "Sin huella facial",
     };
 
+    const chkPuntos = document.getElementById("chk-puntos-rev");
     const panelPerdidos = document.getElementById("panel-datos-perdidos");
     const btnVolverMapear = document.getElementById("btn-volver-mapear");
     const progresoRemapeo = document.getElementById("progreso-remapeo");
     const mensajeError = document.getElementById("mensaje-error");
+
+    // Encendido por defecto en revisión del mapeo
+    if (chkPuntos) {
+        try {
+            const guardado = window.localStorage.getItem(CLAVE_PUNTOS);
+            chkPuntos.checked = guardado === null ? true : guardado === "1";
+        } catch (err) {
+            chkPuntos.checked = true;
+        }
+    }
+
+    function urlMiniatura(base) {
+        if (!base) {
+            return "";
+        }
+        const sep = base.includes("?") ? "&" : "?";
+        const conPuntos = chkPuntos ? chkPuntos.checked : true;
+        return `${base}${sep}puntos=${conPuntos ? "1" : "0"}`;
+    }
+
+    if (chkPuntos) {
+        chkPuntos.addEventListener("change", () => {
+            try {
+                window.localStorage.setItem(CLAVE_PUNTOS, chkPuntos.checked ? "1" : "0");
+            } catch (err) {
+                // ignorar si localStorage no está disponible
+            }
+            const imgs = document.querySelectorAll("img[data-miniatura]");
+            for (const img of imgs) {
+                img.src = urlMiniatura(img.dataset.miniatura);
+            }
+        });
+    }
 
     function mostrarError(texto) {
         mensajeError.textContent = texto;
@@ -23,17 +58,35 @@
     }
 
     function crearTarjetaFoto(foto) {
-        const tarjeta = document.createElement("div");
-        tarjeta.className = "tarjeta-foto";
+        const tarjeta = document.createElement("article");
+        const tieneFallo = foto.estado === "error" || foto.estado === "sin_rostro" || foto.estado === "con_fallos";
+        tarjeta.className = tieneFallo ? "rev-foto-tarjeta fallo" : "rev-foto-tarjeta";
+        tarjeta.tabIndex = 0;
+        tarjeta.setAttribute("role", "button");
+        const nombreMostrar = foto.nombre || foto.ruta_relativa;
+        tarjeta.setAttribute("aria-label", `Ver foto ${nombreMostrar}`);
+
+        const abrir = () => {
+            if (typeof window.abrirFoto === "function" && foto.foto_url) {
+                window.abrirFoto(foto.foto_url, nombreMostrar);
+            }
+        };
+        tarjeta.addEventListener("click", abrir);
+        tarjeta.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter" || ev.key === " ") {
+                ev.preventDefault();
+                abrir();
+            }
+        });
 
         const nombre = document.createElement("p");
-        nombre.className = "nombre-foto";
-        nombre.textContent = foto.ruta_relativa;
+        nombre.className = "foto-nombre";
+        nombre.textContent = nombreMostrar;
         tarjeta.appendChild(nombre);
 
         if (foto.estado === "error" || foto.estado === "sin_rostro") {
             const detalle = document.createElement("p");
-            detalle.className = "motivo rostro-fallido";
+            detalle.className = "motivo";
             detalle.textContent =
                 foto.estado === "sin_rostro"
                     ? "No se detectaron rostros"
@@ -43,18 +96,21 @@
         }
 
         const contMiniaturas = document.createElement("div");
-        contMiniaturas.className = "miniaturas";
+        contMiniaturas.className = "rev-miniaturas";
 
         for (const rostro of foto.rostros) {
             const item = document.createElement("div");
             item.className =
                 rostro.estado === "fallido"
-                    ? "rostro-item rostro-fallido"
-                    : "rostro-item";
+                    ? "rev-rostro rev-rostro-fallido"
+                    : "rev-rostro";
 
             const img = document.createElement("img");
-            img.src = rostro.miniatura_url;
-            img.alt = foto.ruta_relativa;
+            img.className = "cara";
+            img.loading = "lazy";
+            img.dataset.miniatura = rostro.miniatura_url;
+            img.src = urlMiniatura(rostro.miniatura_url);
+            img.alt = nombreMostrar;
             item.appendChild(img);
 
             if (rostro.estado === "fallido") {
@@ -64,12 +120,12 @@
                 item.appendChild(span);
             } else if (rostro.aviso === "sin_puntos") {
                 const span = document.createElement("span");
-                span.className = "aviso-rostro";
+                span.className = "chip";
                 span.textContent = "sin puntos";
                 item.appendChild(span);
             } else if (rostro.aviso === "duplicado") {
                 const span = document.createElement("span");
-                span.className = "aviso-rostro";
+                span.className = "chip";
                 span.textContent = "duplicado (excluido)";
                 item.appendChild(span);
             }
@@ -84,6 +140,13 @@
     function renderLista(contenedor, fotos) {
         while (contenedor.firstChild) {
             contenedor.removeChild(contenedor.firstChild);
+        }
+        if (fotos.length === 0) {
+            const vacio = document.createElement("p");
+            vacio.className = "ayuda";
+            vacio.textContent = "Sin fotos en esta sección.";
+            contenedor.appendChild(vacio);
+            return;
         }
         for (const foto of fotos) {
             contenedor.appendChild(crearTarjetaFoto(foto));
@@ -102,8 +165,16 @@
         }
 
         const r = datos.resumen;
+        const problemas = (r.fallidas_grupales || 0) + (r.fallidas_individuales || 0) + (r.sin_rostro_o_error || 0);
+        const totalRostros = r.rostros || 0;
+
+        document.getElementById("stat-total").textContent = String(r.total);
+        document.getElementById("stat-bien").textContent = String(r.bien);
+        document.getElementById("stat-problemas").textContent = String(problemas);
+        document.getElementById("stat-rostros").textContent = String(totalRostros);
+
         document.getElementById("resumen-texto").textContent =
-            `Total: ${r.total} fotos | Correctas: ${r.bien} | Grupales fallidas: ${r.fallidas_grupales} | Individuales fallidas: ${r.fallidas_individuales} | Sin rostro o error: ${r.sin_rostro_o_error}`;
+            `Total: ${r.total} fotos · Correctas: ${r.bien} · Con problemas: ${problemas} · Rostros encontrados: ${totalRostros}`;
 
         document.getElementById("conteo-bien").textContent = String(r.bien);
         document.getElementById("conteo-grupales").textContent = String(r.fallidas_grupales);
@@ -158,7 +229,7 @@
                 return;
             }
             progresoRemapeo.textContent =
-                `${est.datos.hechas || 0} / ${est.datos.total || 0} fotos procesadas`;
+                `${est.datos.hechas || 0} de ${est.datos.total || 0} fotos procesadas`;
             if (est.datos.error) {
                 clearInterval(timer);
                 mostrarError(est.datos.error);
