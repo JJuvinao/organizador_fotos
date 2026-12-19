@@ -91,21 +91,44 @@ def crear_app() -> Flask:
                 return jsonify({"error": "Acceso denegado."}), 403
         return None
 
+    @app.context_processor
+    def _contexto_base():
+        with estado_app["lock"]:
+            inst: Instancia | None = estado_app["instancia"]
+        inst_terminada = False
+        if inst is not None:
+            try:
+                inst_terminada = inst.estado() == "terminada"
+            except Exception:
+                inst_terminada = False
+        return {
+            "instancia_terminada": inst_terminada,
+        }
+
     @app.get("/")
     def inicio():
-        return render_template("inicio.html")
+        return render_template("inicio.html", paso="carpetas")
 
     @app.get("/revision")
     def revision():
-        return render_template("revision.html")
+        return render_template("revision.html", paso="revision")
 
     @app.get("/final")
     def final():
-        return render_template("final.html")
+        with estado_app["lock"]:
+            inst: Instancia | None = estado_app["instancia"]
+        paso = "organizar"
+        if inst is not None:
+            try:
+                if inst.estado() == "terminada":
+                    paso = "terminar"
+            except Exception:
+                pass
+        return render_template("final.html", paso=paso)
 
     @app.get("/correccion")
     def correccion():
-        return render_template("correccion.html")
+        return render_template("correccion.html", paso="correccion")
 
     @app.get("/api/carpetas")
     def api_listar_carpetas():
