@@ -7,12 +7,31 @@ def test_inicio_responde_200():
 
     resp = cliente.get("/")
     assert resp.status_code == 200
-    assert b"Organizador de Fotos" in resp.data
+    assert "Elige las carpetas".encode("utf-8") in resp.data
 
-    css = cliente.get("/static/css/estilo.css")
+    css = cliente.get("/static/css/base.css")
     assert css.status_code == 200
     js = cliente.get("/static/js/inicio.js")
     assert js.status_code == 200
+
+
+def test_inicio_tiene_selector_y_progreso():
+    app = crear_app()
+    cliente = app.test_client()
+    resp = cliente.get("/")
+    html = resp.data.decode("utf-8")
+    assert 'id="modal-selector"' in html
+    assert 'id="panel-progreso"' in html
+    assert "Si cierras el programa, el avance se guarda." in html
+    assert 'id="btn-crear"' in html
+
+
+def test_inicio_no_tiene_boton_pausar():
+    app = crear_app()
+    cliente = app.test_client()
+    resp = cliente.get("/")
+    html = resp.data.decode("utf-8")
+    assert "Pausar" not in html
 
 
 def test_ruta_con_contenido_devuelve_409(tmp_path):
