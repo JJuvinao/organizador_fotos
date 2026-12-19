@@ -102,3 +102,10 @@ def test_no_hay_recursos_externos():
         contenido = tpl.read_text(encoding="utf-8")
         assert "http://" not in contenido, f"Recurso externo http:// en {tpl.name}"
         assert "https://" not in contenido, f"Recurso externo https:// en {tpl.name}"
+
+
+def test_no_quedan_hojas_viejas():
+    for tpl in sorted(TEMPLATES_DIR.glob("*.html")):
+        contenido = tpl.read_text(encoding="utf-8")
+        assert "estilo.css" not in contenido, f"Hoja vieja estilo.css referenciada en {tpl.name}"
+    assert not (Path(__file__).resolve().parent.parent / "web" / "static" / "css" / "estilo.css").exists()
