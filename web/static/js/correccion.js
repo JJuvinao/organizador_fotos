@@ -9,9 +9,11 @@
     const conteoPares = document.getElementById("conteo-pares");
     const estadoCorr = document.getElementById("estado-corr");
     const avisoCorr = document.getElementById("aviso-corr");
+    const avisoCorrTexto = document.getElementById("aviso-corr-texto");
     const errorCorr = document.getElementById("error-corr");
     const chkPuntos = document.getElementById("chk-puntos");
     const btnDeshacer = document.getElementById("btn-deshacer");
+    const barraSeleccion = document.getElementById("barra-seleccion");
     const textoSeleccion = document.getElementById("texto-seleccion");
     const btnLimpiarSel = document.getElementById("btn-limpiar-sel");
     const btnMover = document.getElementById("btn-mover-por-organizar");
@@ -29,6 +31,8 @@
     const listaCarpetasCorr = document.getElementById("lista-carpetas-corr");
     const filtroCarpetaPares = document.getElementById("filtro-carpeta-pares");
     const textoFiltroPares = document.getElementById("texto-filtro-pares");
+    const btnParAnterior = document.getElementById("btn-par-anterior");
+    const btnParSiguiente = document.getElementById("btn-par-siguiente");
     const listaPares = document.getElementById("lista-pares");
     const selectA = document.getElementById("select-carpeta-a");
     const selectB = document.getElementById("select-carpeta-b");
@@ -37,19 +41,15 @@
     const textoConfJuntar = document.getElementById("texto-confirmacion-juntar");
     const btnCancelarJuntar = document.getElementById("btn-cancelar-juntar");
     const btnConfirmarJuntar = document.getElementById("btn-confirmar-juntar");
-    const modalFoto = document.getElementById("modal-foto");
-    const modalFotoTitulo = document.getElementById("modal-foto-titulo");
-    const modalFotoEstado = document.getElementById("modal-foto-estado");
-    const modalFotoImg = document.getElementById("modal-foto-img");
-    const btnCerrarModalFoto = document.getElementById("btn-cerrar-modal-foto");
 
     let versionActual = 0;
     let carpetasDatos = [];
     let paresDatos = [];
     let pendientesCount = 0;
     let filtroParesActual = "";
-    const seleccion = new Map(); // foto_id -> {foto_id, rostro, rostros_en_foto}
-    const segurasMarcadas = new Map(); // foto_id -> carpeta
+    let indiceParActual = 0;
+    const seleccion = new Map();
+    const segurasMarcadas = new Map();
 
     try {
         chkPuntos.checked = localStorage.getItem(CLAVE_PUNTOS) === "1";
@@ -67,49 +67,22 @@
 
     function claseNivel(textoParecido) {
         if (textoParecido === "Muy parecido") {
-            return "nivel-alto";
+            return "sim-alto";
         }
         if (textoParecido === "Parecido") {
-            return "nivel-medio";
+            return "sim-medio";
         }
         if (textoParecido === "Poco parecido") {
-            return "nivel-bajo";
+            return "sim-bajo";
         }
         return "";
     }
 
     function abrirFoto(fotoUrl, titulo) {
-        modalFotoTitulo.textContent = titulo || "Foto";
-        modalFotoEstado.textContent = "Cargando foto...";
-        modalFotoEstado.classList.remove("oculto");
-        modalFotoImg.classList.add("oculto");
-        modalFotoImg.onload = () => {
-            modalFotoEstado.classList.add("oculto");
-            modalFotoImg.classList.remove("oculto");
-        };
-        modalFotoImg.onerror = () => {
-            modalFotoEstado.textContent = "No se pudo cargar la foto.";
-            modalFotoEstado.classList.remove("oculto");
-            modalFotoImg.classList.add("oculto");
-        };
-        modalFotoImg.src = fotoUrl;
-        if (!modalFoto.open && typeof modalFoto.showModal === "function") {
-            modalFoto.showModal();
+        if (typeof window.abrirFoto === "function") {
+            window.abrirFoto(fotoUrl, titulo);
         }
     }
-
-    function cerrarModalFoto() {
-        if (modalFoto.open && typeof modalFoto.close === "function") {
-            modalFoto.close();
-        }
-    }
-
-    btnCerrarModalFoto.addEventListener("click", cerrarModalFoto);
-    modalFoto.addEventListener("click", (ev) => {
-        if (ev.target === modalFoto) {
-            cerrarModalFoto();
-        }
-    });
 
     chkPuntos.addEventListener("change", () => {
         try {
@@ -123,41 +96,10 @@
         }
     });
 
-    function crearImgMiniatura(base, alt) {
-        const img = document.createElement("img");
-        img.loading = "lazy";
-        img.dataset.miniatura = base || "";
-        img.src = urlMiniatura(base);
-        img.alt = alt;
-        return img;
-    }
-
-    function hacerTarjetaClicable(card, chk, inicialmenteMarcada, alAlternar) {
-        card.tabIndex = 0;
-        card.setAttribute("role", "checkbox");
-        chk.tabIndex = -1;
-
-        function aplicarEstado(marcada) {
-            chk.checked = marcada;
-            card.setAttribute("aria-checked", marcada ? "true" : "false");
-            card.classList.toggle("seleccionada", marcada);
+    function limpiarHijos(el) {
+        while (el.firstChild) {
+            el.removeChild(el.firstChild);
         }
-
-        aplicarEstado(inicialmenteMarcada);
-
-        function alternar() {
-            const nuevo = !chk.checked;
-            aplicarEstado(nuevo);
-            alAlternar(nuevo);
-        }
-
-        card.addEventListener("click", alternar);
-        card.addEventListener("keydown", (ev) => {
-            if (ev.key === " " || ev.key === "Enter") {
-                ev.preventDefault();
-                alternar();
-            }
-        });
     }
 
     function mostrarError(texto) {
@@ -165,141 +107,246 @@
         errorCorr.classList.remove("oculto");
     }
 
-    function limpiarMensajes() {
+    function limpiarError() {
         errorCorr.textContent = "";
         errorCorr.classList.add("oculto");
-        avisoCorr.textContent = "";
-        avisoCorr.classList.add("oculto");
     }
 
-    function mostrarAviso(texto) {
-        avisoCorr.textContent = texto;
-        avisoCorr.classList.remove("oculto");
+    function crearEtiquetaParecido(texto) {
+        const span = document.createElement("span");
+        const clase = claseNivel(texto);
+        span.className = clase ? `sim ${clase}` : "chip";
+        span.textContent = texto;
+        return span;
+    }
+
+    function crearImgMiniatura(minUrl, alt) {
+        const img = document.createElement("img");
+        img.className = "cara";
+        img.loading = "lazy";
+        img.alt = alt || "Rostro";
+        if (minUrl && minUrl.startsWith("/api/miniatura/")) {
+            img.dataset.miniatura = minUrl;
+            img.src = urlMiniatura(minUrl);
+        } else {
+            img.src = minUrl || "";
+        }
+        return img;
     }
 
     function actualizarBarraSeleccion() {
         const n = seleccion.size;
-        textoSeleccion.textContent = `${n} foto(s) seleccionada(s)`;
+        textoSeleccion.textContent = `${n} foto${n === 1 ? "" : "s"} seleccionada${n === 1 ? "" : "s"}`;
         btnLimpiarSel.disabled = n === 0;
         btnMover.disabled = n === 0;
+        barraSeleccion.classList.toggle("vacia", n === 0);
     }
 
-    function limpiarHijos(el) {
-        while (el.firstChild) {
-            el.removeChild(el.firstChild);
+    function actualizarBotonSeguras() {
+        const n = segurasMarcadas.size;
+        btnAceptarSeguras.textContent = `Aceptar marcadas (${n})`;
+        btnAceptarSeguras.disabled = n === 0;
+    }
+
+    function actualizarAvisoTab(esPares) {
+        if (esPares && pendientesCount > 0) {
+            avisoCorrTexto.textContent =
+                "Te conviene resolver primero las mezclas y organizar las pendientes antes de juntar carpetas.";
+            avisoCorr.classList.remove("oculto");
+        } else {
+            avisoCorr.classList.add("oculto");
         }
     }
+
+    tabMezclas.addEventListener("click", () => {
+        tabMezclas.setAttribute("aria-selected", "true");
+        tabPares.setAttribute("aria-selected", "false");
+        vistaMezclas.classList.remove("oculto");
+        vistaPares.classList.add("oculto");
+        actualizarAvisoTab(false);
+    });
+
+    tabPares.addEventListener("click", () => {
+        tabPares.setAttribute("aria-selected", "true");
+        tabMezclas.setAttribute("aria-selected", "false");
+        vistaPares.classList.remove("oculto");
+        vistaMezclas.classList.add("oculto");
+        actualizarAvisoTab(true);
+    });
+
+    btnLimpiarSel.addEventListener("click", () => {
+        seleccion.clear();
+        confGrupal.classList.add("oculto");
+        for (const label of listaCarpetasCorr.querySelectorAll("label.rostro")) {
+            label.classList.remove("sel");
+            const input = label.querySelector("input[type='checkbox']");
+            if (input) {
+                input.checked = false;
+            }
+        }
+        actualizarBarraSeleccion();
+    });
+
+    async function enviarAccion(url, cuerpo) {
+        limpiarError();
+        const { ok, status, datos } = await window.pedirJSON(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.assign({ version: versionActual }, cuerpo)),
+        });
+        if (!ok) {
+            mostrarError(
+                status === 409
+                    ? datos.error || "Los datos cambiaron; recargando..."
+                    : datos.error || "No se pudo completar la operación."
+            );
+            if (status === 409) {
+                await recargarTodo();
+            }
+            return false;
+        }
+        seleccion.clear();
+        actualizarBarraSeleccion();
+        await recargarTodo();
+        return true;
+    }
+
+    btnMover.addEventListener("click", async () => {
+        if (seleccion.size === 0) {
+            return;
+        }
+        const grupales = Array.from(seleccion.values()).filter((f) => f.rostros_en_foto > 1);
+        if (grupales.length > 0) {
+            textoConfGrupal.textContent =
+                `Incluye ${grupales.length} foto${grupales.length === 1 ? "" : "s"} grupal${grupales.length === 1 ? "" : "es"}. ¿Mover la foto entera a por_organizar?`;
+            confGrupal.classList.remove("oculto");
+            return;
+        }
+        const payload = Array.from(seleccion.values()).map((f) => ({
+            foto_id: f.foto_id,
+            rostro: f.rostro,
+        }));
+        await enviarAccion("/api/correccion/sacar", { seleccion: payload });
+    });
+
+    btnCancelarGrupal.addEventListener("click", () => {
+        confGrupal.classList.add("oculto");
+    });
+
+    btnConfirmarGrupal.addEventListener("click", async () => {
+        confGrupal.classList.add("oculto");
+        const payload = Array.from(seleccion.values()).map((f) => ({
+            foto_id: f.foto_id,
+            rostro: f.rostro,
+        }));
+        await enviarAccion("/api/correccion/sacar", { seleccion: payload });
+    });
+
+    btnDeshacer.addEventListener("click", async () => {
+        await enviarAccion("/api/correccion/deshacer", {});
+    });
+
+    btnAceptarSeguras.addEventListener("click", async () => {
+        if (segurasMarcadas.size === 0) {
+            return;
+        }
+        const destinos = {};
+        for (const [fid, carpeta] of segurasMarcadas.entries()) {
+            destinos[fid] = carpeta;
+        }
+        await enviarAccion("/api/correccion/reubicar", { destinos: destinos });
+    });
 
     function renderCarpetas() {
         limpiarHijos(listaCarpetasCorr);
         for (const carpeta of carpetasDatos) {
             const details = document.createElement("details");
-            details.className = "carpeta-bloque";
+            details.className = "carpeta";
+            details.open = true;
 
             const summary = document.createElement("summary");
-            summary.className = "carpeta-titulo";
-            summary.textContent = `${carpeta.nombre} (${carpeta.fotos.length} fotos)`;
+            const nombreSpan = document.createElement("span");
+            nombreSpan.className = "carpeta-nombre";
+            nombreSpan.textContent = carpeta.nombre;
+
+            const cuentaSpan = document.createElement("span");
+            cuentaSpan.className = "carpeta-cuenta";
+            cuentaSpan.textContent = `${carpeta.fotos.length} foto${carpeta.fotos.length === 1 ? "" : "s"}`;
+
+            summary.appendChild(nombreSpan);
+            summary.appendChild(cuentaSpan);
             details.appendChild(summary);
 
+            const cuerpo = document.createElement("div");
+            cuerpo.className = "carpeta-cuerpo";
             const rejilla = document.createElement("div");
             rejilla.className = "rejilla-rostros";
-            details.appendChild(rejilla);
 
-            let cargada = false;
-            details.addEventListener("toggle", () => {
-                if (!details.open || cargada) {
-                    return;
-                }
-                cargada = true;
-                for (const foto of carpeta.fotos) {
-                    const card = document.createElement("div");
-                    card.className = "tarjeta-rostro";
+            for (const foto of carpeta.fotos) {
+                const label = document.createElement("label");
+                label.className = seleccion.has(foto.foto_id) ? "rostro sel" : "rostro";
 
-                    const chk = document.createElement("input");
-                    chk.type = "checkbox";
-                    card.appendChild(chk);
-
-                    hacerTarjetaClicable(card, chk, seleccion.has(foto.foto_id), (marcada) => {
-                        if (marcada) {
-                            seleccion.set(foto.foto_id, {
-                                foto_id: foto.foto_id,
-                                rostro: foto.rostro,
-                                rostros_en_foto: foto.rostros_en_foto,
-                            });
-                        } else {
-                            seleccion.delete(foto.foto_id);
-                        }
-                        actualizarBarraSeleccion();
-                    });
-
-                    card.appendChild(crearImgMiniatura(foto.miniatura_url, carpeta.nombre));
-
-                    if (foto.parecido) {
-                        const span = document.createElement("span");
-                        span.className = `etiqueta-parecido ${claseNivel(foto.parecido)}`.trim();
-                        span.textContent = foto.parecido;
-                        card.appendChild(span);
+                const chk = document.createElement("input");
+                chk.type = "checkbox";
+                chk.checked = seleccion.has(foto.foto_id);
+                chk.setAttribute("aria-label", `Seleccionar ${foto.nombre || foto.foto_id}`);
+                chk.addEventListener("change", () => {
+                    if (chk.checked) {
+                        seleccion.set(foto.foto_id, foto);
+                        label.classList.add("sel");
+                    } else {
+                        seleccion.delete(foto.foto_id);
+                        label.classList.remove("sel");
                     }
+                    actualizarBarraSeleccion();
+                });
 
-                    const ver = document.createElement("button");
-                    ver.type = "button";
-                    ver.className = "secundario boton-ver";
-                    ver.textContent = "ver foto";
-                    ver.addEventListener("click", (ev) => {
-                        ev.stopPropagation();
-                        abrirFoto(foto.foto_url, `${carpeta.nombre} · ${foto.foto_id.slice(0, 8)}`);
-                    });
-                    card.appendChild(ver);
+                const casilla = document.createElement("span");
+                casilla.className = "rostro-casilla";
+                casilla.setAttribute("aria-hidden", "true");
 
-                    rejilla.appendChild(card);
+                const img = crearImgMiniatura(foto.miniatura_url, foto.nombre || foto.foto_id);
+
+                const pie = document.createElement("div");
+                pie.className = "rostro-pie";
+
+                const nombreFoto = document.createElement("span");
+                nombreFoto.className = "rostro-nombre";
+                nombreFoto.textContent = foto.nombre || foto.foto_id;
+                pie.appendChild(nombreFoto);
+
+                if (foto.parecido) {
+                    pie.appendChild(crearEtiquetaParecido(foto.parecido));
                 }
-            });
 
+                const btnVer = document.createElement("button");
+                btnVer.type = "button";
+                btnVer.className = "btn btn-secundario btn-ver";
+                btnVer.textContent = "Ver foto";
+                btnVer.addEventListener("click", (ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    abrirFoto(foto.foto_url, foto.nombre || foto.foto_id);
+                });
+                pie.appendChild(btnVer);
+
+                label.appendChild(chk);
+                label.appendChild(casilla);
+                label.appendChild(img);
+                label.appendChild(pie);
+                rejilla.appendChild(label);
+            }
+
+            cuerpo.appendChild(rejilla);
+            details.appendChild(cuerpo);
             listaCarpetasCorr.appendChild(details);
         }
-    }
-
-    function renderSelectoresManual() {
-        limpiarHijos(selectA);
-        limpiarHijos(selectB);
-        for (const c of carpetasDatos) {
-            for (const sel of [selectA, selectB]) {
-                const opt = document.createElement("option");
-                opt.value = c.nombre;
-                opt.textContent = `${c.nombre} (${c.fotos.length})`;
-                sel.appendChild(opt);
-            }
-        }
-        if (carpetasDatos.length > 1) {
-            selectB.selectedIndex = 1;
-        }
-    }
-
-    async function ejecutarPost(url, cuerpo) {
-        limpiarMensajes();
-        const res = await window.pedirJSON(url, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(cuerpo),
-        });
-        if (res.status === 409) {
-            await recargarTodo();
-            mostrarAviso(res.datos.error || "Los datos cambiaron; se recargó la vista.");
-            return false;
-        }
-        if (!res.ok) {
-            mostrarError(res.datos.error || "No se pudo completar la operación.");
-            return false;
-        }
-        return true;
     }
 
     function renderPropuestas(propuestas) {
         pendientesCount = propuestas.length;
         conteoPendientes.textContent = String(pendientesCount);
-        segurasMarcadas.clear();
-        limpiarHijos(listaSeguras);
-        limpiarHijos(listaAyuda);
+        conteoMezclas.textContent = String(pendientesCount);
 
         if (pendientesCount === 0) {
             seccionOrganizar.classList.add("oculto");
@@ -308,365 +355,384 @@
         seccionOrganizar.classList.remove("oculto");
 
         const seguras = propuestas.filter((p) => p.segura && p.candidatas.length > 0);
-        const ayuda = propuestas.filter((p) => !(p.segura && p.candidatas.length > 0));
+        const ayuda = propuestas.filter((p) => !p.segura || p.candidatas.length === 0);
 
+        segurasMarcadas.clear();
+        limpiarHijos(listaSeguras);
         if (seguras.length > 0) {
             bloqueSeguras.classList.remove("oculto");
             for (const p of seguras) {
                 const cand = p.candidatas[0];
                 segurasMarcadas.set(p.foto_id, cand.carpeta);
-                const card = document.createElement("div");
-                card.className = "tarjeta-rostro";
+
+                const li = document.createElement("li");
+                li.className = "coinc";
 
                 const chk = document.createElement("input");
                 chk.type = "checkbox";
-                card.appendChild(chk);
-
-                hacerTarjetaClicable(card, chk, true, (marcada) => {
-                    if (marcada) {
+                chk.checked = true;
+                chk.setAttribute("aria-label", `Aceptar ${p.nombre || p.foto_id} en ${cand.carpeta}`);
+                chk.addEventListener("change", () => {
+                    if (chk.checked) {
                         segurasMarcadas.set(p.foto_id, cand.carpeta);
                     } else {
                         segurasMarcadas.delete(p.foto_id);
                     }
+                    actualizarBotonSeguras();
                 });
 
-                card.appendChild(crearImgMiniatura(p.miniatura_url, cand.carpeta));
+                const imgOrigen = crearImgMiniatura(p.miniatura_url, p.nombre || p.foto_id);
+                const flecha = document.createElement("span");
+                flecha.className = "flecha";
+                flecha.setAttribute("aria-hidden", "true");
+                flecha.textContent = "→";
+                const imgDest = crearImgMiniatura(cand.miniatura_url, cand.carpeta);
 
-                const destTxt = document.createElement("span");
-                destTxt.className = `etiqueta-parecido ${claseNivel(cand.parecido)}`.trim();
-                destTxt.textContent = `→ ${cand.carpeta} (${cand.parecido || ""})`;
-                card.appendChild(destTxt);
+                const detalle = document.createElement("div");
+                detalle.className = "detalle";
+                const b = document.createElement("b");
+                b.textContent = cand.carpeta;
+                const nom = document.createElement("span");
+                nom.className = "foto-nombre";
+                nom.textContent = p.nombre || p.foto_id;
+                detalle.appendChild(b);
+                detalle.appendChild(nom);
+                if (cand.parecido) {
+                    detalle.appendChild(crearEtiquetaParecido(cand.parecido));
+                }
 
-                listaSeguras.appendChild(card);
+                li.appendChild(chk);
+                li.appendChild(imgOrigen);
+                li.appendChild(flecha);
+                li.appendChild(imgDest);
+                li.appendChild(detalle);
+                listaSeguras.appendChild(li);
             }
         } else {
             bloqueSeguras.classList.add("oculto");
         }
+        actualizarBotonSeguras();
 
+        limpiarHijos(listaAyuda);
         if (ayuda.length > 0) {
             bloqueAyuda.classList.remove("oculto");
             for (const p of ayuda) {
-                const card = document.createElement("div");
-                card.className = "tarjeta-ayuda";
+                const caso = document.createElement("article");
+                caso.className = "ayuda-caso";
 
-                const cabecera = document.createElement("div");
-                cabecera.className = "acciones-inline";
-                const img = crearImgMiniatura(p.miniatura_url, "Foto por organizar");
-                img.style.width = "72px";
-                img.style.height = "72px";
-                img.style.objectFit = "cover";
-                cabecera.appendChild(img);
-
-                const info = document.createElement("span");
-                info.textContent = p.origen ? `Sacada de ${p.origen}` : "Pendiente por organizar";
-                cabecera.appendChild(info);
-                card.appendChild(cabecera);
+                const origen = document.createElement("div");
+                origen.className = "ayuda-origen";
+                origen.appendChild(crearImgMiniatura(p.miniatura_url, p.nombre || p.foto_id));
+                const nom = document.createElement("p");
+                nom.className = "foto-nombre";
+                nom.textContent = p.nombre || p.foto_id;
+                origen.appendChild(nom);
+                const btnVer = document.createElement("button");
+                btnVer.type = "button";
+                btnVer.className = "btn btn-secundario btn-chico";
+                btnVer.textContent = "Ver foto";
+                btnVer.addEventListener("click", () => abrirFoto(p.foto_url, p.nombre || p.foto_id));
+                origen.appendChild(btnVer);
 
                 const contCands = document.createElement("div");
-                contCands.className = "candidatas-lista";
-                for (const c of p.candidatas) {
-                    const btn = document.createElement("button");
-                    btn.type = "button";
-                    btn.className = "btn-candidata";
-                    if (c.miniatura_url) {
-                        btn.appendChild(crearImgMiniatura(c.miniatura_url, c.carpeta));
-                    }
-                    const lbl = document.createElement("span");
-                    lbl.className = claseNivel(c.parecido);
-                    lbl.textContent = `${c.carpeta} (${c.parecido || ""})`;
-                    btn.appendChild(lbl);
-                    btn.addEventListener("click", async () => {
-                        const ok = await ejecutarPost("/api/correccion/reubicar", {
-                            version: versionActual,
-                            destinos: { [p.foto_id]: c.carpeta },
-                        });
-                        if (ok) {
-                            await recargarTodo();
+                contCands.className = "ayuda-candidatos";
+
+                if (p.candidatas.length > 0) {
+                    const rejillaCands = document.createElement("div");
+                    rejillaCands.className = "candidatos";
+                    for (const c of p.candidatas) {
+                        const btnC = document.createElement("button");
+                        btnC.type = "button";
+                        btnC.className = "candidato";
+                        btnC.appendChild(crearImgMiniatura(c.miniatura_url, c.carpeta));
+                        const nombreC = document.createElement("span");
+                        nombreC.className = "rostro-nombre";
+                        nombreC.textContent = c.carpeta;
+                        btnC.appendChild(nombreC);
+                        if (c.parecido) {
+                            btnC.appendChild(crearEtiquetaParecido(c.parecido));
                         }
-                    });
-                    contCands.appendChild(btn);
+                        btnC.addEventListener("click", async () => {
+                            const destinos = {};
+                            destinos[p.foto_id] = c.carpeta;
+                            await enviarAccion("/api/correccion/reubicar", { destinos: destinos });
+                        });
+                        rejillaCands.appendChild(btnC);
+                    }
+                    contCands.appendChild(rejillaCands);
+                } else {
+                    const vacio = document.createElement("p");
+                    vacio.className = "ayuda";
+                    vacio.textContent = "No se encontraron carpetas parecidas.";
+                    contCands.appendChild(vacio);
                 }
 
+                const acciones = document.createElement("div");
+                acciones.className = "ayuda-acciones";
                 const btnNueva = document.createElement("button");
                 btnNueva.type = "button";
+                btnNueva.className = "btn btn-secundario";
                 btnNueva.textContent = "Persona nueva";
                 btnNueva.addEventListener("click", async () => {
-                    const ok = await ejecutarPost("/api/correccion/reubicar", {
-                        version: versionActual,
-                        destinos: { [p.foto_id]: null },
-                    });
-                    if (ok) {
-                        await recargarTodo();
-                    }
+                    const destinos = {};
+                    destinos[p.foto_id] = null;
+                    await enviarAccion("/api/correccion/reubicar", { destinos: destinos });
                 });
-                contCands.appendChild(btnNueva);
-
-                const btnPendiente = document.createElement("button");
-                btnPendiente.type = "button";
-                btnPendiente.className = "secundario";
-                btnPendiente.textContent = "Dejar pendiente";
-                btnPendiente.addEventListener("click", () => {
-                    card.classList.add("oculto");
+                const btnDejar = document.createElement("button");
+                btnDejar.type = "button";
+                btnDejar.className = "btn btn-texto";
+                btnDejar.textContent = "Dejar pendiente";
+                btnDejar.addEventListener("click", () => {
+                    caso.classList.add("oculto");
                 });
-                contCands.appendChild(btnPendiente);
+                acciones.appendChild(btnNueva);
+                acciones.appendChild(btnDejar);
+                contCands.appendChild(acciones);
 
-                card.appendChild(contCands);
-                listaAyuda.appendChild(card);
+                caso.appendChild(origen);
+                caso.appendChild(contCands);
+                listaAyuda.appendChild(caso);
             }
         } else {
             bloqueAyuda.classList.add("oculto");
         }
     }
 
-    function actualizarFiltroPares() {
-        const conteos = new Map();
-        for (const par of paresDatos) {
-            conteos.set(par.a, (conteos.get(par.a) || 0) + 1);
-            conteos.set(par.b, (conteos.get(par.b) || 0) + 1);
-        }
-        if (filtroParesActual && !conteos.has(filtroParesActual)) {
-            filtroParesActual = "";
-        }
-
+    function actualizarSelectoresCarpetas() {
+        const nombres = carpetasDatos.map((c) => c.nombre);
+        const previoFiltro = filtroParesActual;
         limpiarHijos(filtroCarpetaPares);
         const optTodas = document.createElement("option");
         optTodas.value = "";
         optTodas.textContent = "Todas las carpetas";
         filtroCarpetaPares.appendChild(optTodas);
 
-        const nombres = Array.from(conteos.keys()).sort((x, y) =>
-            x.localeCompare(y, undefined, { numeric: true })
-        );
-        for (const nombre of nombres) {
-            const opt = document.createElement("option");
-            opt.value = nombre;
-            opt.textContent = `${nombre} (${conteos.get(nombre)})`;
-            filtroCarpetaPares.appendChild(opt);
+        limpiarHijos(selectA);
+        limpiarHijos(selectB);
+
+        for (const c of carpetasDatos) {
+            const texto = `${c.nombre} (${c.fotos.length} foto${c.fotos.length === 1 ? "" : "s"})`;
+
+            const optF = document.createElement("option");
+            optF.value = c.nombre;
+            optF.textContent = texto;
+            filtroCarpetaPares.appendChild(optF);
+
+            const optA = document.createElement("option");
+            optA.value = c.nombre;
+            optA.textContent = texto;
+            selectA.appendChild(optA);
+
+            const optB = document.createElement("option");
+            optB.value = c.nombre;
+            optB.textContent = texto;
+            selectB.appendChild(optB);
         }
-        filtroCarpetaPares.value = filtroParesActual;
+
+        if (nombres.includes(previoFiltro)) {
+            filtroCarpetaPares.value = previoFiltro;
+        } else {
+            filtroParesActual = "";
+            filtroCarpetaPares.value = "";
+        }
     }
 
-    function renderParesLista() {
+    function obtenerParesVisibles() {
+        if (!filtroParesActual) {
+            return paresDatos;
+        }
+        return paresDatos
+            .filter((p) => p.a === filtroParesActual || p.b === filtroParesActual)
+            .map((p) => {
+                if (p.b === filtroParesActual) {
+                    return {
+                        a: p.b,
+                        b: p.a,
+                        parecido: p.parecido,
+                        muestras_a: p.muestras_b,
+                        muestras_b: p.muestras_a,
+                    };
+                }
+                return p;
+            });
+    }
+
+    function renderPares() {
         conteoPares.textContent = String(paresDatos.length);
+        const visibles = obtenerParesVisibles();
         limpiarHijos(listaPares);
 
-        const filtrados = filtroParesActual
-            ? paresDatos.filter((p) => p.a === filtroParesActual || p.b === filtroParesActual)
-            : paresDatos;
-
-        textoFiltroPares.textContent = paresDatos.length > 0
-            ? `Mostrando ${filtrados.length} de ${paresDatos.length} pares`
-            : "";
-
-        if (filtrados.length === 0) {
-            const vacio = document.createElement("p");
-            vacio.className = "tarjeta";
-            vacio.textContent = "No hay pares sugeridos por el momento.";
-            listaPares.appendChild(vacio);
+        if (visibles.length === 0) {
+            textoFiltroPares.textContent = "0 pares";
+            btnParAnterior.disabled = true;
+            btnParSiguiente.disabled = true;
+            const estado = document.createElement("div");
+            estado.className = "estado";
+            const h3 = document.createElement("h3");
+            h3.textContent = "No hay pares sugeridos por el momento.";
+            estado.appendChild(h3);
+            listaPares.appendChild(estado);
             return;
         }
 
-        for (const par of filtrados) {
-            const invertir = Boolean(filtroParesActual && par.b === filtroParesActual);
-            const nombreIzq = invertir ? par.b : par.a;
-            const nombreDer = invertir ? par.a : par.b;
-            const muestrasIzq = invertir ? par.muestras_b : par.muestras_a;
-            const muestrasDer = invertir ? par.muestras_a : par.muestras_b;
-
-            const card = document.createElement("div");
-            card.className = "tarjeta-par";
-
-            const titulo = document.createElement("h3");
-            const prefijo = document.createElement("span");
-            prefijo.textContent = `${nombreIzq} y ${nombreDer} · `;
-            const nivelSpan = document.createElement("span");
-            nivelSpan.className = claseNivel(par.parecido);
-            nivelSpan.textContent = par.parecido || "";
-            titulo.appendChild(prefijo);
-            titulo.appendChild(nivelSpan);
-            card.appendChild(titulo);
-
-            const grid = document.createElement("div");
-            grid.className = "lado-a-lado";
-
-            for (const [nombre, muestras] of [[nombreIzq, muestrasIzq], [nombreDer, muestrasDer]]) {
-                const col = document.createElement("div");
-                const sub = document.createElement("p");
-                sub.textContent = nombre;
-                col.appendChild(sub);
-
-                const cont = document.createElement("div");
-                cont.className = "muestras-par";
-                for (const m of muestras) {
-                    cont.appendChild(crearImgMiniatura(m.miniatura_url, nombre));
-                }
-                col.appendChild(cont);
-                grid.appendChild(col);
-            }
-            card.appendChild(grid);
-
-            const acciones = document.createElement("div");
-            acciones.className = "acciones";
-
-            const btnMisma = document.createElement("button");
-            btnMisma.type = "button";
-            btnMisma.textContent = "Son la misma";
-            btnMisma.addEventListener("click", async () => {
-                const ok = await ejecutarPost("/api/correccion/juntar", {
-                    version: versionActual,
-                    a: par.a,
-                    b: par.b,
-                });
-                if (ok) {
-                    await recargarTodo();
-                }
-            });
-
-            const btnDistintas = document.createElement("button");
-            btnDistintas.type = "button";
-            btnDistintas.className = "secundario";
-            btnDistintas.textContent = "Son distintas";
-            btnDistintas.addEventListener("click", async () => {
-                const ok = await ejecutarPost("/api/correccion/distintas", {
-                    version: versionActual,
-                    a: par.a,
-                    b: par.b,
-                });
-                if (ok) {
-                    await recargarTodo();
-                }
-            });
-
-            const btnDespues = document.createElement("button");
-            btnDespues.type = "button";
-            btnDespues.className = "secundario";
-            btnDespues.textContent = "Después";
-            btnDespues.addEventListener("click", () => {
-                card.classList.add("oculto");
-            });
-
-            acciones.appendChild(btnMisma);
-            acciones.appendChild(btnDistintas);
-            acciones.appendChild(btnDespues);
-            card.appendChild(acciones);
-            listaPares.appendChild(card);
+        if (indiceParActual >= visibles.length) {
+            indiceParActual = 0;
         }
+        if (indiceParActual < 0) {
+            indiceParActual = visibles.length - 1;
+        }
+
+        textoFiltroPares.textContent = `Mostrando ${indiceParActual + 1} de ${visibles.length} pares`;
+        btnParAnterior.disabled = visibles.length <= 1;
+        btnParSiguiente.disabled = visibles.length <= 1;
+
+        const par = visibles[indiceParActual];
+        const card = document.createElement("article");
+        card.className = "par";
+
+        const cab = document.createElement("div");
+        cab.className = "par-cab";
+        const h2 = document.createElement("h2");
+        const spanA = document.createElement("span");
+        spanA.className = "nombres";
+        spanA.textContent = par.a;
+        const sep = document.createElement("span");
+        sep.className = "sep";
+        sep.textContent = " y ";
+        const spanB = document.createElement("span");
+        spanB.className = "nombres";
+        spanB.textContent = par.b;
+        h2.appendChild(spanA);
+        h2.appendChild(sep);
+        h2.appendChild(spanB);
+        cab.appendChild(h2);
+        if (par.parecido) {
+            cab.appendChild(crearEtiquetaParecido(par.parecido));
+        }
+
+        const grupos = document.createElement("div");
+        grupos.className = "par-grupos";
+
+        function construirLado(nombre, muestras) {
+            const lado = document.createElement("div");
+            lado.className = "par-grupo";
+            const h3 = document.createElement("h3");
+            h3.textContent = nombre;
+            const caras = document.createElement("div");
+            caras.className = "par-caras";
+            for (const m of muestras) {
+                const wrap = document.createElement("div");
+                wrap.className = "rostro-fijo";
+                const img = crearImgMiniatura(m.miniatura_url, m.nombre || m.foto_id);
+                img.addEventListener("click", () => abrirFoto(m.foto_url, m.nombre || m.foto_id));
+                wrap.appendChild(img);
+                caras.appendChild(wrap);
+            }
+            lado.appendChild(h3);
+            lado.appendChild(caras);
+            return lado;
+        }
+
+        const vs = document.createElement("div");
+        vs.className = "par-vs";
+        vs.textContent = "vs";
+
+        grupos.appendChild(construirLado(par.a, par.muestras_a));
+        grupos.appendChild(vs);
+        grupos.appendChild(construirLado(par.b, par.muestras_b));
+
+        const acciones = document.createElement("div");
+        acciones.className = "par-acciones";
+        const btnMisma = document.createElement("button");
+        btnMisma.type = "button";
+        btnMisma.className = "btn btn-primario";
+        btnMisma.textContent = "Son la misma";
+        btnMisma.addEventListener("click", async () => {
+            await enviarAccion("/api/correccion/juntar", { a: par.a, b: par.b });
+        });
+        const btnDistinta = document.createElement("button");
+        btnDistinta.type = "button";
+        btnDistinta.className = "btn btn-secundario";
+        btnDistinta.textContent = "Son distintas";
+        btnDistinta.addEventListener("click", async () => {
+            await enviarAccion("/api/correccion/distintas", { a: par.a, b: par.b });
+        });
+        const btnDespues = document.createElement("button");
+        btnDespues.type = "button";
+        btnDespues.className = "btn btn-texto";
+        btnDespues.textContent = "Después";
+        btnDespues.addEventListener("click", () => {
+            indiceParActual += 1;
+            if (indiceParActual >= visibles.length) {
+                indiceParActual = 0;
+            }
+            renderPares();
+        });
+
+        acciones.appendChild(btnMisma);
+        acciones.appendChild(btnDistinta);
+        acciones.appendChild(btnDespues);
+
+        card.appendChild(cab);
+        card.appendChild(grupos);
+        card.appendChild(acciones);
+        listaPares.appendChild(card);
     }
 
     filtroCarpetaPares.addEventListener("change", () => {
         filtroParesActual = filtroCarpetaPares.value;
-        renderParesLista();
+        indiceParActual = 0;
+        renderPares();
     });
 
-    async function recargarTodo() {
-        cerrarModalFoto();
-        seleccion.clear();
-        actualizarBarraSeleccion();
-
-        const resCorr = await window.pedirJSON("/api/correccion");
-        if (!resCorr.ok) {
-            mostrarError(resCorr.datos.error || "No se pudo cargar la revisión.");
+    btnParAnterior.addEventListener("click", () => {
+        const visibles = obtenerParesVisibles();
+        if (visibles.length === 0) {
             return;
         }
-        versionActual = resCorr.datos.version;
-        carpetasDatos = resCorr.datos.carpetas || [];
-        btnDeshacer.disabled = !resCorr.datos.puede_deshacer;
-        conteoMezclas.textContent = String(carpetasDatos.length);
-        estadoCorr.textContent = `${carpetasDatos.length} carpeta(s) · Versión ${versionActual}`;
-
-        renderCarpetas();
-        renderSelectoresManual();
-
-        const resProp = await window.pedirJSON("/api/correccion/propuestas");
-        if (resProp.ok) {
-            renderPropuestas(resProp.datos.propuestas || []);
+        indiceParActual -= 1;
+        if (indiceParActual < 0) {
+            indiceParActual = visibles.length - 1;
         }
-
-        const resPares = await window.pedirJSON("/api/correccion/pares");
-        if (resPares.ok) {
-            paresDatos = resPares.datos.pares || [];
-            actualizarFiltroPares();
-            renderParesLista();
-        }
-    }
-
-    tabMezclas.addEventListener("click", () => {
-        tabMezclas.classList.add("activa");
-        tabPares.classList.remove("activa");
-        vistaMezclas.classList.remove("oculto");
-        vistaPares.classList.add("oculto");
-        limpiarMensajes();
+        renderPares();
     });
 
-    tabPares.addEventListener("click", () => {
-        tabPares.classList.add("activa");
-        tabMezclas.classList.remove("activa");
-        vistaPares.classList.remove("oculto");
-        vistaMezclas.classList.add("oculto");
-        limpiarMensajes();
-        if (pendientesCount > 0 || seleccion.size > 0) {
-            mostrarAviso("Te conviene resolver primero las mezclas");
-        }
-    });
-
-    btnLimpiarSel.addEventListener("click", () => {
-        seleccion.clear();
-        actualizarBarraSeleccion();
-        renderCarpetas();
-    });
-
-    async function enviarSacar() {
-        const items = Array.from(seleccion.values()).map((x) => ({
-            foto_id: x.foto_id,
-            rostro: x.rostro,
-        }));
-        const ok = await ejecutarPost("/api/correccion/sacar", {
-            version: versionActual,
-            seleccion: items,
-        });
-        if (ok) {
-            confGrupal.classList.add("oculto");
-            await recargarTodo();
-        }
-    }
-
-    btnMover.addEventListener("click", async () => {
-        const grupales = Array.from(seleccion.values()).filter((x) => x.rostros_en_foto > 1);
-        if (grupales.length > 0) {
-            const maxN = Math.max(...grupales.map((x) => x.rostros_en_foto));
-            textoConfGrupal.textContent =
-                `En esta foto salen ${maxN} personas, se moverá entera a por_organizar.`;
-            confGrupal.classList.remove("oculto");
+    btnParSiguiente.addEventListener("click", () => {
+        const visibles = obtenerParesVisibles();
+        if (visibles.length === 0) {
             return;
         }
-        await enviarSacar();
+        indiceParActual += 1;
+        if (indiceParActual >= visibles.length) {
+            indiceParActual = 0;
+        }
+        renderPares();
     });
 
-    btnCancelarGrupal.addEventListener("click", () => {
-        confGrupal.classList.add("oculto");
-    });
-    btnConfirmarGrupal.addEventListener("click", enviarSacar);
-
-    btnAceptarSeguras.addEventListener("click", async () => {
-        if (segurasMarcadas.size === 0) {
+    document.addEventListener("keydown", (ev) => {
+        if (vistaPares.classList.contains("oculto")) {
             return;
         }
-        const destinos = Object.fromEntries(segurasMarcadas.entries());
-        const ok = await ejecutarPost("/api/correccion/reubicar", {
-            version: versionActual,
-            destinos: destinos,
-        });
-        if (ok) {
-            await recargarTodo();
+        const tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : "";
+        if (tag === "input" || tag === "select" || tag === "textarea") {
+            return;
         }
-    });
-
-    btnDeshacer.addEventListener("click", async () => {
-        const ok = await ejecutarPost("/api/correccion/deshacer", {
-            version: versionActual,
-        });
-        if (ok) {
-            await recargarTodo();
+        const visibles = obtenerParesVisibles();
+        if (visibles.length <= 1) {
+            return;
+        }
+        if (ev.key === "ArrowLeft") {
+            indiceParActual -= 1;
+            if (indiceParActual < 0) {
+                indiceParActual = visibles.length - 1;
+            }
+            renderPares();
+        } else if (ev.key === "ArrowRight") {
+            indiceParActual += 1;
+            if (indiceParActual >= visibles.length) {
+                indiceParActual = 0;
+            }
+            renderPares();
         }
     });
 
@@ -677,7 +743,9 @@
             mostrarError("Elige dos carpetas distintas para juntar.");
             return;
         }
-        textoConfJuntar.textContent = `¿Juntar ${a} y ${b} en una sola carpeta?`;
+        limpiarError();
+        textoConfJuntar.textContent =
+            `Se unirán ${a} y ${b} en una sola carpeta. Puedes deshacerlo con el botón Deshacer.`;
         confJuntar.classList.remove("oculto");
     });
 
@@ -686,16 +754,41 @@
     });
 
     btnConfirmarJuntar.addEventListener("click", async () => {
+        const a = selectA.value;
+        const b = selectB.value;
         confJuntar.classList.add("oculto");
-        const ok = await ejecutarPost("/api/correccion/juntar", {
-            version: versionActual,
-            a: selectA.value,
-            b: selectB.value,
-        });
-        if (ok) {
-            await recargarTodo();
-        }
+        await enviarAccion("/api/correccion/juntar", { a: a, b: b });
     });
+
+    async function recargarTodo() {
+        limpiarError();
+        const [rEst, rProp, rPares] = await Promise.all([
+            window.pedirJSON("/api/correccion"),
+            window.pedirJSON("/api/correccion/propuestas"),
+            window.pedirJSON("/api/correccion/pares"),
+        ]);
+
+        if (!rEst.ok) {
+            mostrarError(rEst.datos.error || "No se pudo cargar la corrección.");
+            return;
+        }
+
+        versionActual = rEst.datos.version;
+        estadoCorr.textContent = `Versión ${versionActual}`;
+        btnDeshacer.disabled = !rEst.datos.puede_deshacer;
+        carpetasDatos = rEst.datos.carpetas || [];
+        renderCarpetas();
+        actualizarSelectoresCarpetas();
+
+        if (rProp.ok) {
+            renderPropuestas(rProp.datos.propuestas || []);
+        }
+        if (rPares.ok) {
+            paresDatos = rPares.datos.pares || [];
+            renderPares();
+        }
+        actualizarAvisoTab(!vistaPares.classList.contains("oculto"));
+    }
 
     recargarTodo();
 })();

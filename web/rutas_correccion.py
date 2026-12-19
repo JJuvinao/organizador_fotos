@@ -1,5 +1,7 @@
 """Rutas API para revisión y corrección manual tras la organización."""
 
+from pathlib import Path
+
 from flask import Flask, jsonify, request
 
 import config
@@ -35,7 +37,14 @@ def _orden_carpeta(nombre: str, cantidad: int) -> tuple[int, int, int | str]:
     return (1, -cantidad, nombre)
 
 
-def _muestras_carpeta(estado, carpeta: str, limite: int = 4) -> list[dict]:
+def _nombre_foto(registros: dict, foto_id: str) -> str:
+    reg = registros.get(foto_id)
+    if reg is None:
+        return foto_id
+    return Path(reg.ruta_relativa).name
+
+
+def _muestras_carpeta(estado, carpeta: str, limite: int = 4, registros: dict | None = None) -> list[dict]:
     items = sorted(
         (u for u in estado.ubicaciones.values() if u.carpeta == carpeta),
         key=lambda u: u.foto_id,
@@ -47,11 +56,14 @@ def _muestras_carpeta(estado, carpeta: str, limite: int = 4) -> list[dict]:
             if u.rostro is not None
             else f"/api/foto/{u.foto_id}"
         )
-        muestras.append({
+        muestra = {
             "foto_id": u.foto_id,
             "miniatura_url": min_url,
             "foto_url": f"/api/foto/{u.foto_id}",
-        })
+        }
+        if registros is not None:
+            muestra["nombre"] = _nombre_foto(registros, u.foto_id)
+        muestras.append(muestra)
     return muestras
 
 
@@ -110,6 +122,7 @@ def registrar(app: Flask) -> None:
                 )
                 fotos_vista.append({
                     "foto_id": fid,
+                    "nombre": _nombre_foto(registros, fid),
                     "rostro": u.rostro,
                     "miniatura_url": min_url,
                     "foto_url": f"/api/foto/{fid}",
@@ -151,6 +164,7 @@ def registrar(app: Flask) -> None:
                 })
             salida.append({
                 "foto_id": p.foto_id,
+                "nombre": _nombre_foto(registros, p.foto_id),
                 "origen": u.origen,
                 "miniatura_url": min_url,
                 "foto_url": f"/api/foto/{p.foto_id}",
@@ -167,14 +181,15 @@ def registrar(app: Flask) -> None:
         if err is not None:
             return err
 
+        registros = {r.foto_id: r for r in inst.almacen.listar_fotos()}
         pares = pares_para_juntar(inst, est)
         salida = [
             {
                 "a": par.a,
                 "b": par.b,
                 "parecido": _etiqueta_parecido(par.distancia),
-                "muestras_a": _muestras_carpeta(est, par.a, limite=4),
-                "muestras_b": _muestras_carpeta(est, par.b, limite=4),
+                "muestras_a": _muestras_carpeta(est, par.a, limite=4, registros=registros),
+                "muestras_b": _muestras_carpeta(est, par.b, limite=4, registros=registros),
             }
             for par in pares
         ]

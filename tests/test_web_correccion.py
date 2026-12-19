@@ -162,3 +162,30 @@ def test_instancia_terminada_409(tmp_path):
 
     resp = cliente.get("/api/correccion")
     assert resp.status_code == 409
+
+
+def test_api_correccion_incluye_nombre_de_archivo(tmp_path):
+    inst = _preparar_instancia_organizada(tmp_path)
+    app = crear_app()
+    app.config["ESTADO_APP"]["instancia"] = inst
+    cliente = app.test_client()
+
+    d = cliente.get("/api/correccion").get_json()
+    nombres = {f["nombre"] for f in d["carpetas"][0]["fotos"]}
+    assert nombres == {"a1.jpg", "a2.jpg", "b1.jpg"}
+
+    fid_b1 = crear_foto_id("b1.jpg")
+    cliente.post(
+        "/api/correccion/sacar",
+        json={"version": 0, "seleccion": [{"foto_id": fid_b1, "rostro": 0}]},
+    )
+    props = cliente.get("/api/correccion/propuestas").get_json()["propuestas"]
+    assert props[0]["nombre"] == "b1.jpg"
+
+    cliente.post(
+        "/api/correccion/reubicar",
+        json={"version": 1, "destinos": {fid_b1: None}},
+    )
+    pares = cliente.get("/api/correccion/pares").get_json()["pares"]
+    assert pares[0]["muestras_a"][0]["nombre"] in {"a1.jpg", "a2.jpg", "b1.jpg"}
+    assert pares[0]["muestras_b"][0]["nombre"] in {"a1.jpg", "a2.jpg", "b1.jpg"}

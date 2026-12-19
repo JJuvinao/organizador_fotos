@@ -42,3 +42,19 @@ def test_correccion_html_y_js_contienen_mejoras_t39():
     assert "urlMiniatura" in js
     assert "abrirFoto" in js
     assert "claseNivel" in js
+
+
+def test_correccion_tiene_paginador_y_texto_deshacer():
+    app = crear_app()
+    cliente = app.test_client()
+    html = cliente.get("/correccion").get_data(as_text=True)
+    assert 'id="paginador-pares"' in html
+    assert 'id="btn-par-anterior"' in html
+    assert 'id="btn-par-siguiente"' in html
+
+    js = Path("web/static/js/correccion.js").read_text(encoding="utf-8")
+    assert "Puedes deshacerlo con el botón Deshacer." in js
+    assert "no se puede deshacer" not in js.lower()
+    assert "sim-alto" in js
+    assert "sim-medio" in js
+    assert "sim-bajo" in js
