@@ -399,3 +399,15 @@ def test_js_no_llama_resp_json_directo():
             continue
         contenido = js.read_text(encoding="utf-8")
         assert ".json()" not in contenido, f"{js} llama a .json() directo"
+
+
+def test_final_html_tiene_modal_de_peligro():
+    app = crear_app()
+    cliente = app.test_client()
+    resp = cliente.get("/final")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert "modal-peligro" in html
+    assert "btn-peligro" in html
+    assert "Esta acción no se puede deshacer." in html
+    assert "Total de salida" in html
